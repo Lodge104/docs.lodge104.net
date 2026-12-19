@@ -1,0 +1,35 @@
+# ── Terraform / Terragrunt ────────────────────────────────────────────────────────
+**/.terraform/
+**/.terragrunt-cache/
+**/.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# ── Secrets / local config ────────────────────────────────────────────────────────
+.env
+*.pem
+*.key
+# Public, self-signed dummy CA (CN=mock, no private key) used in EKS
+# dependency mock_outputs -- needed to render/plan stacks on a fresh clone.
+!_common/mock-ca.pem
+
+# ── macOS ─────────────────────────────────────────────────────────────────────────
+.DS_Store
+
+# ── Editor ────────────────────────────────────────────────────────────────────────
+.idea/
+*.swp
+*.swo
+
+# ── image-optimizer Lambda build output ──────────────────────────────────────────
+_modules/image-optimizer/build/
+_modules/image-optimizer/build.zip
