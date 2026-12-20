@@ -13,12 +13,9 @@ postgresql:
 serviceAccount:
   automount: false
 
-# Replicas coordinate through the database, so rolling updates are safe
-# even with a ReadWriteMany data claim shared by all replicas.
-strategy:
-  # Hard pod anti-affinity means a surging pod can't share a node; with small
-  # node groups it may not schedule at all. Surge-free rolling updates avoid
-  # that deadlock (PDB still keeps one replica serving).
+# Replicas coordinate through the database, so rolling updates are safe.
+# Surge-free updates avoid scheduling deadlocks on Auto Mode (PDB still keeps
+# one replica serving).
   type: RollingUpdate
   rollingUpdate:
     maxSurge: 0
@@ -48,10 +45,8 @@ startupProbe:
 podDisruptionBudget:
   enabled: true
 
-# Mount the RDS Secrets Store CSI provider so the driver syncs the RDS
-# password into the Kubernetes Secret named by
-# externalDatabase.parameters.existingSecret (net-lodge104-docs-<env>-rds-
-# credentials). The Secret only exists while a pod mounts the provider.
+# Mount the RDS Secrets Store CSI provider so the driver writes the RDS
+# password to /mnt/secrets-store/rds/password (read via DB_PASS_FILE).
 volumes:
   - name: rds-secrets-store
     csi:

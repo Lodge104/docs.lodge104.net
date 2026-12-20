@@ -1,6 +1,11 @@
 # Per-environment Wiki.js chart values.
 replicaCount: ${replica_count}
 
+image:
+  # Private ECR mirror (Auto Mode nodes have no internet egress).
+  repository: ${image_repository}
+  tag: ${image_tag}
+
 admin:
   email: ${admin_email}
 
@@ -10,8 +15,9 @@ externalDatabase:
     port: 5432
     database: ${db_name}
     user: ${db_user}
-    existingSecret: ${rds_secret_name}
-    existingSecretPasswordKey: password
+    # The password is read from the CSI-mounted Secrets Manager file via
+    # DB_PASS_FILE (see extraEnv below), not from a synced Kubernetes Secret.
+    password: unused
   # Aurora's TLS endpoint presents an Amazon-issued certificate. Without a
   # CA secret the chart uses the container's system roots with full hostname
   # verification (rejectUnauthorized stays true).
@@ -23,20 +29,11 @@ externalDatabase:
   ssl:
     enabled: true
 
-%{ if persistence_enabled }# Local Disk storage targets and Git targets without a remote keep their
-# working copy under /wiki/data, so they need a shared ReadWriteMany claim.
-persistence:
-  enabled: true
-  storageClass: efs-sc
-  accessModes:
-    - ReadWriteMany
-  size: ${persistence_size}
-%{ else }# No persistent data volume: /wiki/data is a per-replica cache, which is
-# rebuilt from the database / Git remote. Required for a clean rolling
-# deploy on EFS with multiple replicas.
+# No persistent data volume: /wiki/data is a per-replica cache, which is
+# rebuilt from the database / Git remote. Auto Mode nodes are replaced often
+# (14-day expiry), so no persistent volume is used.
 persistence:
   enabled: false
-%{ endif }
 
 podDisruptionBudget:
   enabled: ${pdb_create}
@@ -45,13 +42,15 @@ podDisruptionBudget:
 
 affinity:
   podAntiAffinity:
-    requiredDuringSchedulingIgnoredDuringExecution:
-      - labelSelector:
-          matchLabels:
-            app.kubernetes.io/name: wiki
-            app.kubernetes.io/instance: wiki
-            app.kubernetes.io/component: wiki
-        topologyKey: kubernetes.io/hostname
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: wiki
+              app.kubernetes.io/instance: wiki
+              app.kubernetes.io/component: wiki
+          topologyKey: kubernetes.io/hostname
 
 %{ if resource_limits }resources:
   requests:
@@ -61,3 +60,12 @@ affinity:
     cpu: ${resources.limits.cpu}
     memory: ${resources.limits.memory}
 %{ endif }
+
+# Read the RDS password directly from the file written by the Secrets Store
+# CSI driver (mounted at /mnt/secrets-store/rds/password). This avoids
+# depending on the managed add-on's secretObjects sync, which has a known
+# configuration-propagation bug (aws/secrets-store-csi-driver-provider-aws
+# #597).
+extraEnv:
+  - name: DB_PASS_FILE
+    value: /mnt/secrets-store/rds/password

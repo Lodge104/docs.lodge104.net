@@ -66,6 +66,7 @@ dependency "vpc" {
 
   mock_outputs = {
     vpc_id          = "vpc-00000000000000000"
+    vpc_cidr_block  = "10.0.0.0/16"
     private_subnets = ["subnet-00000000000000001", "subnet-00000000000000002", "subnet-00000000000000003"]
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
@@ -76,7 +77,7 @@ dependency "eks" {
   config_path = "../eks"
 
   mock_outputs = {
-    node_security_group_id = "sg-00000000000000001"
+    cluster_primary_security_group_id = "sg-00000000000000001"
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
@@ -132,8 +133,11 @@ inputs = merge(
 
     security_group_rules = {
       eks_ingress = {
-        description              = "PostgreSQL from EKS nodes"
-        source_security_group_id = dependency.eks.outputs.node_security_group_id
+        description = "PostgreSQL from EKS Auto Mode nodes"
+        # Auto Mode nodes use the EKS-managed cluster security group
+        # (eks-cluster-sg-*), which is also the security group selected by
+        # the custom NodeClass in _modules/auto-mode.
+        source_security_group_id = dependency.eks.outputs.cluster_primary_security_group_id
       }
     }
 

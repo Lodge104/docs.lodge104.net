@@ -254,5 +254,6 @@
     "github.copilot.chat.anthropic.promptCaching.extendedTtlMessages": true,
     "github.copilot.chat.anthropic.contextEditing.mode": "clear-tooluse",
     "languageModelChatProvider.bedrock.profile": "default",
-    "chat.utilitySmallModel": "customendpoint/amazon.ergo-1.0",
+    "chat.utilitySmallModel": "customendpoint/anthropic.claude-haiku-5-5",
+    "chat.utilityModel": "customendpoint/anthropic.claude-sonnet-5-5",
 }

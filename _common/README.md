@@ -40,23 +40,41 @@ inputs = {}                                      # real one-off overrides only
 | Change a default / module input for **all envs** | `_common/<stack>.hcl` |
 | Bump a module version | `terraform { source }` in `_common/<stack>.hcl` |
 | Add/change a dependency or its mock outputs | `dependency` blocks in `_common/<stack>.hcl` |
-| Change the Kubernetes version (EKS + bastion kubectl) | `_common/shared/eks.hcl` |
+| Change the Kubernetes version | `_common/shared/eks.hcl` |
 | Change the DB name / master user | `_common/shared/rds.hcl` |
 | Change the Wiki.js chart version / release name | `_common/shared/docs.hcl` |
+| Change the mirrored Wiki.js image tag | `_common/shared/docs.hcl` (`image_tag`), then re-run `scripts/mirror-wiki-image.sh <env>` |
 | Change Wiki.js Helm values for all envs | `_common/docs/base.yaml` |
 | Change per-env Wiki.js Helm values | `_common/docs/env-values.yaml.tpl` (+ a knob in `env.hcl`) |
-| Change ALB ingress annotations / hosts | `_common/docs/ingress.yaml.tpl` |
+| Change ALB / IngressClass settings | `_common/docs.hcl` + `_modules/helm-release` (IngressClassParams) |
 | Change the CloudFront cache behaviours | `_common/cloudfront.hcl` (`locals`) |
 | Change remote state / the provider block | `../root.hcl` |
 | Add a one-off override for a single stack | `inputs = { … }` in that stack's shim (shallow-merged over the fragment's inputs) |
 | Add a new stack | `scripts/new-stack.sh <stack> <module-source> [env …]` |
 
+## Compute: EKS Auto Mode
+
+The cluster is **EKS Auto Mode**, not managed node groups:
+
+- AWS manages compute, autoscaling, pod/service networking, CoreDNS, EBS
+  storage, load balancing and the Pod Identity agent.
+- Built-in node pools are disabled. [`eks-auto-mode.hcl`](eks-auto-mode.hcl)
+  creates a custom arm64 NodeClass/NodePool (Graviton) through a local Helm
+  chart in `_modules/auto-mode`. The `system`/`general-purpose` built-ins
+  are not used because `general-purpose` is amd64-only.
+- Nodes live in **private subnets with no NAT**. All AWS API traffic goes
+  through [`vpc-endpoints.hcl`](vpc-endpoints.hcl): ECR, S3, EKS, EKS Auth,
+  STS, CloudWatch Logs/Metrics, Secrets Manager, EC2, ELB, ACM, Auto Scaling.
+- Managed add-ons are EKS-managed (`eks-managed-addons` module): metrics-server,
+  AWS Secrets Store CSI Driver provider, CloudWatch Observability. The AWS
+  Load Balancer Controller, Cluster Autoscaler, VPC CNI, kube-proxy, CoreDNS
+  and EFS CSI add-ons are gone because Auto Mode provides the underlying
+  capabilities natively (EFS itself is no longer used).
+
 ## Env-level knobs (`<env>/env.hcl`)
 
-Required in every env: `env`, `vpc_cidr`, `eks_node_groups`, `rds_instances`,
-`rds_scaling`, and a `docs = { … }` map with `replica_count`,
-`resources_preset`, `persistence_size`, `pdb_create` and
-`pod_anti_affinity_preset`.
+Required in every env: `env`, `vpc_cidr`, `rds_instances`, `rds_scaling`, and
+a `docs = { … }` map with `replica_count`, `resources_preset`, `pdb_create`.
 
 Optional (default in brackets):
 
@@ -64,7 +82,6 @@ Optional (default in brackets):
 |---|---|---|
 | `is_prod` | everything via `_env.hcl` | `env == "prod"` |
 | `serves_root_domain` | acm, cloudfront, docs – canonical `docs.<domain>` | `false` |
-| `eks_cluster_autoscaler_tags` | eks (ASG discovery tags) and eks-addons (installs Cluster Autoscaler when `true`) | `true` |
 | `rds_deletion_protection` | rds | `is_prod` |
 | `rds_final_snapshot` | rds | `is_prod` |
 | `rds_backup_retention_period` | rds | `30` in prod, `7` otherwise |
@@ -76,7 +93,6 @@ Optional (default in brackets):
 | `docs.hpa_max_replicas` | docs | `6` in prod, `2` otherwise |
 | `docs.pdb_min_available` | docs | `1` |
 | `docs.resource_limits` | docs – explicit requests/limits | `true` |
-| `docs.persistence_enabled` | docs – EFS data volume (Local Disk / no-remote Git storage target) | `false` |
 | `docs.helm_timeout` | docs – `null` = module default | `900` |
 | `docs.admin_secret_recovery_window_in_days` | docs – `null` = module default (0) | `7` |
 
@@ -113,18 +129,22 @@ locals {
 - The chart is OCI-only: `oci://ghcr.io/requarks/charts/wiki`. The chart
   version and `appVersion` always match, so bumping `chart_version` in
   `_common/shared/docs.hcl` upgrades both chart and image.
+- **Images are mirrored to ECR.** Auto Mode nodes have no internet egress,
+  so `ghcr.io/requarks/wiki:<tag>` is mirrored into the private ECR
+  repository (`global/ecr`) with `scripts/mirror-wiki-image.sh`. The chart's
+  `image.repository` is set to the ECR URL.
 - `postgresql.enabled: false` – the bundled Postgres is not used; Aurora
-  PostgreSQL is configured through `externalDatabase.parameters`. The DB
-  password is read from the Secret created by the Secrets Store CSI driver
-  (`rds_secret_name`), mounted via `volumes`/`volumeMounts` in `base.yaml`.
+  PostgreSQL is configured through `externalDatabase.parameters`.
+- The DB password is read from the CSI-mounted Secrets Manager file
+  (`/mnt/secrets-store/rds/password`) via `DB_PASS_FILE`. We deliberately do
+  not rely on the managed add-on's `secretObjects` sync.
 - Aurora requires TLS (`externalDatabase.ssl.enabled: true`). Without a CA
   secret, the chart uses the container's system roots and full hostname
   verification.
 - The Wiki.js chart has no HPA; `_modules/helm-release` creates the
   `HorizontalPodAutoscaler` when `hpa_enabled` is true.
-- `persistence` is off by default: `/wiki/data` is a per-replica cache.
-  Enable it only for a Local Disk storage target or a Git target without a
-  remote, and keep `accessModes: ReadWriteMany` (EFS) for multi-replica envs.
+- `persistence` is off: `/wiki/data` is a per-replica cache. Auto Mode nodes
+  are replaced every ~14 days, so no persistent volume is used.
 - Behind the ALB/CloudFront, enable **Administration → Security → Trust
   Proxy** after first login so client IPs are recorded correctly.
 
@@ -151,18 +171,16 @@ locals {
   default, leave the key out with a conditional `merge()` instead of setting
   it to `null` (see `docs.hcl`).
 - **Optional dependencies:** `dependency { enabled = false }` keeps the
-  dependency out of the run graph and resolves to its mocks (see the `logs`
-  dependency in `cloudfront.hcl`).
+  dependency out of the run graph and resolves to its mocks.
 - **Helm `values` lists are merged like repeated `-f` files.** For any
   top-level key, the last block that sets it wins wholesale; nested maps are
   replaced wholesale too, not deep-merged. Keep every entry for a key (e.g.
   `volumes`, `externalDatabase`) in the same template -- a later block that
   only sets `externalDatabase.parameters` would reset
   `externalDatabase.ssl.enabled` to the chart default.
-- **Cluster Autoscaler version tracks Kubernetes.** The chart is pinned in
-  `eks-addons.hcl` (9.60.1 = autoscaler 1.37.0 for Kubernetes 1.37); re-pin it
-  when `kubernetes_version` changes. Node group `desired_size` is ignored by
-  the EKS module, so the autoscaler (not Terraform) owns the live node count.
+- **Auto Mode has no `kubernetes_manifest` CRDs at plan time.** Custom
+  resources (NodeClass/NodePool, IngressClassParams) are installed with
+  `helm_release` so a fresh `run --all` works without pre-installing CRDs.
 
 ## Checking a change is a no-op
 

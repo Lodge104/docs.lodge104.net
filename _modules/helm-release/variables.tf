@@ -189,3 +189,26 @@ variable "ingress_name" {
     error_message = "When expose_ingress_hostname is true, ingress_name must be a non-empty string."
   }
 }
+variable "create_ingress_class" {
+  description = "Create the EKS Auto Mode IngressClassParams and IngressClass for the built-in ALB controller."
+  type        = bool
+  default     = false
+}
+
+variable "ingress_class_name" {
+  description = "Name of the IngressClass / IngressClassParams to create."
+  type        = string
+  default     = "alb"
+}
+
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN for the ALB HTTPS listener. Required when create_ingress_class is true."
+  type        = string
+  default     = null
+}
+
+variable "cloudfront_prefix_list_id" {
+  description = "CloudFront origin-facing managed prefix list ID used to restrict ALB ingress."
+  type        = string
+  default     = null
+}

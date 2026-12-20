@@ -30,16 +30,17 @@ inputs = {
   public_subnets  = [for n in [101, 102, 103] : cidrsubnet(local.cidr, 8, n)]
   intra_subnets   = [for n in [201, 202, 203] : cidrsubnet(local.cidr, 8, n)]
 
-  # NAT Gateway removed entirely -- cost optimization decision, see issue #32.
-  # EKS worker nodes now run in the public subnets with SG-scoped inbound
-  # access instead of routing outbound traffic through a NAT Gateway/instance.
-  # RDS/EFS remain on private subnets, which have no default route to the
-  # internet.
+  # No NAT Gateway -- cost optimization decision, see issue #32. EKS Auto
+  # Mode nodes run in the private subnets and reach AWS services through
+  # the VPC endpoints in _common/vpc-endpoints.hcl; the internet-facing ALB
+  # uses the public subnets. RDS remains on private subnets with no
+  # default route to the internet.
   enable_nat_gateway = false
   single_nat_gateway = false
 
-  # Required so instances placed in the public subnets (EKS nodes) get a
-  # public IP at launch without a NAT Gateway providing egress.
+  # Public IPs are only relevant to the public subnets (ALB); Auto Mode nodes
+  # are in private subnets with advancedNetworking.associatePublicIPAddress
+  # disabled.
   map_public_ip_on_launch = true
 
   enable_dns_hostnames = true
@@ -53,8 +54,8 @@ inputs = {
   # (module) behavior retains logs indefinitely.
   flow_log_cloudwatch_log_group_retention_in_days = 14
 
-  # Subnet tags required for EKS / AWS Load Balancer Controller
-  # auto-discovery.
+  # Subnet tags required for EKS Auto Mode's built-in load-balancing
+  # capability (public = internet-facing ALB, private = internal ALB/nodes).
   public_subnet_tags  = merge({ "kubernetes.io/role/elb" = 1 }, local.cluster_tag)
   private_subnet_tags = merge({ "kubernetes.io/role/internal-elb" = 1 }, local.cluster_tag)
 }

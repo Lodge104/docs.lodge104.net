@@ -10,15 +10,12 @@
 #   ingress.yaml.tpl        ALB ingress annotations + host
 #
 # Env-level knobs (<env>/env.hcl, `docs = { ... }` map unless noted):
-#   replica_count, resources_preset, persistence_size,
-#   pod_anti_affinity_preset, pdb_create, pdb_min_available   (required)
+#   replica_count, resources_preset, pdb_create, pdb_min_available (required)
 #   admin_email              default "support@<domain>"
 #   hpa_enabled              default true
 #   hpa_max_replicas         default 6 in prod, 2 otherwise
 #   resource_limits          explicit requests/limits (default true)
-#   persistence_enabled      default false (Local Disk storage target / Git
-#                            targets with no remote need it; otherwise the
-#                            data volume is a per-replica cache)
+#   (the data volume is a per-replica cache; no persistent volume is used)
 #   helm_timeout             helm_release timeout seconds (default 900;
 #                            null -> module default)
 #   admin_secret_recovery_window_in_days  default 7 (null -> module default)
@@ -40,6 +37,8 @@ locals {
   chart_version = local.release.chart_version
   release_name  = local.release.release_name
   namespace     = local.release.namespace
+  image_tag     = local.release.image_tag
+  image_repo    = local.release.image_repository
 
   # Wiki.js has no Bitnami-style resourcesPreset; map the env knob to
   # concrete requests/limits used in env-values.yaml.tpl.
@@ -58,9 +57,10 @@ locals {
     }
   }
 
-  # The RDS secret is mounted via the AWS Secrets Store CSI Driver, which syncs
-  # it to this Kubernetes Secret; the chart reads the password from key
-  # "password" (externalDatabase.parameters.existingSecretPasswordKey).
+  # The RDS secret is mounted via the AWS Secrets Store CSI Driver. The
+  # SecretProviderClass (created by _modules/helm-release) writes the
+  # password to a file under /mnt/secrets-store/rds, which the chart reads
+  # via DB_PASS_FILE.
   rds_secret_name = "${local.ctx.name}-rds-credentials"
 
   # Feature flags (see header). Defaults match test/prod; dev opts out.
@@ -68,7 +68,6 @@ locals {
     hpa_enabled         = try(local.doc.hpa_enabled, true)
     hpa_max_replicas    = try(local.doc.hpa_max_replicas, local.ctx.is_prod ? 6 : 2)
     resource_limits     = try(local.doc.resource_limits, true)
-    persistence_enabled = try(local.doc.persistence_enabled, false)
     helm_timeout        = try(local.doc.helm_timeout, 900)
     admin_recovery_days = try(local.doc.admin_secret_recovery_window_in_days, 7)
     admin_email         = try(local.doc.admin_email, "support@${local.ctx.domain}")
@@ -108,14 +107,6 @@ dependency "rds" {
   mock_outputs_merge_strategy_with_state  = "shallow"
 }
 
-dependency "efs" {
-  config_path = "../efs"
-
-  mock_outputs                            = {}
-  mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
-  mock_outputs_merge_strategy_with_state  = "shallow"
-}
-
 dependency "acm" {
   config_path = "../acm"
 
@@ -130,16 +121,36 @@ dependency "alb_security_group" {
   config_path = "../alb-security-group"
 
   mock_outputs = {
-    id = "sg-00000000000000000"
+    cloudfront_prefix_list_id = "pl-00000000"
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
 }
 
-# No outputs needed; enforces apply ordering so the AWS Load Balancer
-# Controller exists before the Wiki.js Ingress (which relies on it).
+# No outputs needed; enforces apply ordering so the managed add-ons exist
+# before the Wiki.js Ingress and pods.
 dependency "eks_addons" {
   config_path = "../eks-addons"
+
+  mock_outputs                            = {}
+  mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
+  mock_outputs_merge_strategy_with_state  = "shallow"
+}
+
+dependency "ecr" {
+  config_path = "${get_repo_root()}/global/ecr"
+
+  mock_outputs = {
+    repository_url = "123456789012.dkr.ecr.${local.ctx.region}.amazonaws.com/${local.image_repo}"
+  }
+  mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
+  mock_outputs_merge_strategy_with_state  = "shallow"
+}
+
+# No outputs needed; enforces apply ordering so the Auto Mode NodePool exists
+# before the Wiki.js pods are scheduled.
+dependency "eks_auto_mode" {
+  config_path = "../eks-auto-mode"
 
   mock_outputs                            = {}
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
@@ -206,6 +217,13 @@ inputs = merge(
     hpa_min_replicas = local.doc.replica_count
     hpa_max_replicas = local.flags.hpa_max_replicas
 
+    # EKS Auto Mode's built-in ALB controller reads these instead of the
+    # (unsupported) annotations on an IngressClass.
+    create_ingress_class      = true
+    ingress_class_name        = "alb"
+    acm_certificate_arn       = dependency.acm.outputs.acm_certificate_arn
+    cloudfront_prefix_list_id = dependency.alb_security_group.outputs.cloudfront_prefix_list_id
+
     expose_ingress_hostname = true
     ingress_name            = local.release_name
 
@@ -214,7 +232,6 @@ inputs = merge(
       templatefile("${get_repo_root()}/_common/docs/env-values.yaml.tpl", merge(local.flags, {
         replica_count     = local.doc.replica_count
         resources_preset  = local.doc.resources_preset
-        persistence_size  = local.doc.persistence_size
         pdb_create        = local.doc.pdb_create
         pdb_min_available = try(local.doc.pdb_min_available, 1)
         db_host           = dependency.rds.outputs.cluster_endpoint
@@ -222,13 +239,10 @@ inputs = merge(
         db_name           = local.rds.database_name
         rds_secret_name   = local.rds_secret_name
         resources         = local.resource_presets[local.doc.resources_preset]
+        image_repository  = dependency.ecr.outputs.repository_url
+        image_tag         = local.image_tag
       })),
       templatefile("${get_repo_root()}/_common/docs/ingress.yaml.tpl", {
-        acm_certificate_arn   = dependency.acm.outputs.acm_certificate_arn
-        alb_security_group_id = dependency.alb_security_group.outputs.id
-        # The origin.<env_domain> host is what CloudFront uses to reach the
-        # ALB; include it so any request that doesn't forward the viewer Host
-        # (or a direct origin health check) still matches a rule.
         hosts = distinct([local.wiki_host, local.ctx.env_domain, "origin.${local.ctx.env_domain}"])
       }),
     ]

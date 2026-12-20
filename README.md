@@ -5,9 +5,9 @@ Infrastructure as code for the **Lodge 104 documentation wiki**
 [Terragrunt](https://terragrunt.gruntwork.io/) and Terraform.
 
 Each environment is a full, isolated stack: [Wiki.js](https://js.wiki/) 3.x
-(official `requarks/charts/wiki` Helm chart) on EKS, Aurora PostgreSQL
-Serverless v2, EFS and a WAF-protected CloudFront distribution in front of
-the ALB.
+(official `requarks/charts/wiki` Helm chart) on **EKS Auto Mode**, Aurora
+PostgreSQL Serverless v2 and a WAF-protected CloudFront distribution in
+front of the ALB.
 
 ## Architecture
 
@@ -17,9 +17,8 @@ flowchart LR
     r53 --> cf[CloudFront + WAF]
     cf -->|HTTPS origin| alb[ALB<br/>CloudFront-only SG]
     subgraph vpc [VPC]
-        alb --> wiki[Wiki.js pods<br/>EKS · Graviton]
+        alb --> wiki[Wiki.js pods<br/>EKS Auto Mode · Graviton]
         wiki --> rds[(Aurora PostgreSQL<br/>Serverless v2)]
-        wiki --> efs[(EFS, optional)]
     end
     wiki -. SMTP .-> ses[SES]
 ```
@@ -27,18 +26,18 @@ flowchart LR
 - **Edge:** CloudFront terminates TLS (ACM), applies the WAF and the
   Wiki.js cache behaviours, and serves branded 502/503/403 pages. The ALB only
   accepts traffic from CloudFront's origin-facing IP ranges.
-- **Compute:** EKS managed node groups on Graviton (arm64). Add-ons: AWS Load
-  Balancer Controller, metrics-server, Secrets Store CSI driver, EFS CSI
-  driver and CloudWatch Observability. Wiki.js scales with an HPA, and the
-  Cluster Autoscaler adds nodes when HPA scale-outs can't be scheduled (pod
-  anti-affinity allows one wiki pod per node) and removes them again.
+- **Compute:** EKS Auto Mode — AWS manages compute, autoscaling, pod/service
+  networking, CoreDNS, EBS storage and load balancing. A custom arm64
+  NodeClass/NodePool runs the workloads on Graviton; Auto Mode replaces
+  nodes roughly every 14 days. No EC2 nodes, ASGs or bastion to manage.
 - **Data:** Aurora PostgreSQL Serverless v2 with credentials in Secrets
-  Manager, mounted into pods through the CSI driver. Wiki.js stores all
-  content in the database; the optional EFS volume is only needed for a
-  Local Disk storage target or a Git storage target without a remote.
+  Manager, mounted into pods through the Secrets Store CSI driver. Wiki.js
+  stores all content in the database.
+- **Egress:** private subnets with **no NAT**. Nodes and controllers reach
+  AWS services through VPC endpoints; container images come from a private
+  ECR mirror of the Wiki.js image.
 - **Observability:** Amazon Managed Prometheus (managed scraper), CloudWatch
   Container Insights, WAF logs and CloudFront access logs (prod).
-- **Access:** an SSM-only bastion (no SSH).
 
 ## Environments
 
@@ -50,7 +49,7 @@ flowchart LR
 
 All envs run in `us-east-1`. DNS is delegated as
 `lodge104.net → docs.lodge104.net → <env>.docs.lodge104.net`. Account-wide
-pieces (DNS zones and the bastion) live in `global/`.
+pieces (DNS zones and the shared ECR repository) live in `global/`.
 
 ## Repository layout
 
@@ -62,14 +61,15 @@ _common/              ALL stack logic: one <stack>.hcl fragment per stack
   shared/             Values other stacks need (k8s version, DB name, chart)
   docs/               Wiki.js Helm values (base.yaml + per-env templates)
   README.md           Detailed guide: "to change X, edit Y", env knobs, gotchas
-_modules/             Local Terraform modules (bastion, efs, helm-release, ...)
+_modules/             Local Terraform modules (auto-mode, ecr-repository,
+                      helm-release, vpc-endpoints, ...)
 dev/ test/ prod/
   env.hcl             Env-level knobs (sizing, flags) – only what differs
   us-east-1/
     region.hcl
     <stack>/terragrunt.hcl   10-line shim: include root + include _common/<stack>.hcl
 global/<stack>/terragrunt.hcl  Account-wide stacks, same shim pattern
-scripts/              Scaffolding, linting and no-op verification helpers
+scripts/              Scaffolding, linting, image mirroring and no-op checks
 ```
 
 Every `terragrunt.hcl` under `dev/`, `test/`, `prod/` and `global/` is a
@@ -101,8 +101,19 @@ Code) has everything installed. To work locally you need:
 - Terragrunt **v1.1.x** (CI pins 1.1.6) and Terraform **≥ 1.9**
 - AWS CLI v2, with credentials for the project account (AWS IAM Identity
   Center / SSO)
-- `kubectl` and `helm` for working with the clusters
+- `kubectl`, `helm` and `docker` (buildx) for mirroring the Wiki.js image
 - Optional: [`pre-commit`](https://pre-commit.com/) and `jq`
+
+### Bootstrap order for a new account
+
+1. Create the state bucket / bootstrap Terragrunt.
+2. Apply `global/ecr`, then mirror the Wiki.js image:
+   ```bash
+   scripts/mirror-wiki-image.sh prod us-east-1
+   ```
+3. Apply each environment (`vpc`, `vpc-endpoints`, `eks`, `eks-auto-mode`,
+   `eks-addons`, `rds`, `docs`, ...). `terragrunt run --all apply` handles the
+   dependency order.
 
 ### Plan and apply a stack
 
@@ -146,9 +157,10 @@ the wiki records the visitor's address (CloudFront/ALB are proxy hops).
 
 | Task | How |
 |---|---|
-| Resize an environment (nodes, DB ACUs, Wiki.js replicas) | Edit `<env>/env.hcl` |
+| Resize an environment (DB ACUs, Wiki.js replicas) | Edit `<env>/env.hcl` |
 | Change a setting for all environments | Edit `_common/<stack>.hcl` |
 | Bump a module or chart version | `terraform { source }` in `_common/<stack>.hcl`, or `_common/shared/*.hcl` |
+| Mirror a new Wiki.js image | `scripts/mirror-wiki-image.sh <env> [region]` |
 | Add a new stack | `scripts/new-stack.sh <stack> <module-source> [dev test prod \| global]` |
 | Prove a refactor is a no-op | `scripts/render-snapshot.sh /tmp/before` → change → `scripts/render-snapshot.sh /tmp/after` → `diff -r` |
 | Reset a Wiki.js admin password | `kubectl exec -it deploy/wiki -n wiki -- backend/cli.ts reset-password` |
@@ -175,7 +187,8 @@ pre-commit run --all-files
 
 - [`_common/README.md`](_common/README.md) – configuration guide, env knobs,
   Terragrunt gotchas
-- [`_modules/`](_modules) – module READMEs (helm-release, efs, ses-smtp-user)
+- [`_modules/`](_modules) – module READMEs (auto-mode, ecr-repository,
+  helm-release, vpc-endpoints, ses-smtp-user)
 
 ## License
 

@@ -1,36 +1,15 @@
 locals {
   env = "prod"
 
-  # CloudFront ALB origin read timeout (seconds); default 60.
   cloudfront_origin_read_timeout = 180
 
   # Serves docs.<domain> as the canonical hostname.
   serves_root_domain = true
 
-  # CloudFront standard access logs -> prod/us-east-1/cloudfront-logs.
   cloudfront_access_logs = true
 
   # Environment-specific network and workload sizing.
   vpc_cidr = "10.0.0.0/16"
-
-  eks_node_groups = {
-    general = {
-      min_size     = 1
-      max_size     = 10
-      desired_size = 2
-      # Graviton -- cheaper per-vCPU/GiB than the previous m5.xlarge (x86)
-      # for the same docs pod resource requests. See issue #32.
-      instance_types = ["m7g.large", "m6g.large"]
-      capacity_type  = "ON_DEMAND"
-    }
-    spot = {
-      min_size       = 0
-      max_size       = 10
-      desired_size   = 0
-      instance_types = ["m7g.large", "m6g.large", "m6gd.large"]
-      capacity_type  = "SPOT"
-    }
-  }
 
   rds_instances = {
     writer  = { instance_class = "db.serverless" }
@@ -51,10 +30,8 @@ locals {
   # here only to deviate from them.
 
   docs = {
-    replica_count            = 2
-    resources_preset         = "large"
-    persistence_size         = "20Gi"
-    pdb_create               = true
-    pod_anti_affinity_preset = "hard"
+    replica_count    = 2
+    resources_preset = "large"
+    pdb_create       = true
   }
 }

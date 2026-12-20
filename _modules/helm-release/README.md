@@ -34,6 +34,8 @@ No modules.
 | [aws_secretsmanager_secret_version.wiki_admin](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/secretsmanager_secret_version) | resource |
 | [helm_release.this](https://registry.terraform.io/providers/hashicorp/helm/latest/docs/resources/release) | resource |
 | [kubernetes_horizontal_pod_autoscaler_v2.this](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/horizontal_pod_autoscaler_v2) | resource |
+| [kubernetes_manifest.ingress_class](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/manifest) | resource |
+| [kubernetes_manifest.ingress_class_params](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/manifest) | resource |
 | [kubernetes_manifest.rds_secret_provider_class](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/manifest) | resource |
 | [kubernetes_namespace_v1.this](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/namespace_v1) | resource |
 | [kubernetes_secret_v1.rds_credentials](https://registry.terraform.io/providers/hashicorp/kubernetes/latest/docs/resources/secret_v1) | resource |
@@ -51,9 +53,12 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_acm_certificate_arn"></a> [acm\_certificate\_arn](#input\_acm\_certificate\_arn) | ACM certificate ARN for the ALB HTTPS listener. Required when create\_ingress\_class is true. | `string` | `null` | no |
 | <a name="input_atomic"></a> [atomic](#input\_atomic) | Roll back the release automatically on failure. | `bool` | `false` | no |
 | <a name="input_chart"></a> [chart](#input\_chart) | Helm chart name. | `string` | n/a | yes |
 | <a name="input_chart_version"></a> [chart\_version](#input\_chart\_version) | Helm chart version to pin. | `string` | n/a | yes |
+| <a name="input_cloudfront_prefix_list_id"></a> [cloudfront\_prefix\_list\_id](#input\_cloudfront\_prefix\_list\_id) | CloudFront origin-facing managed prefix list ID used to restrict ALB ingress. | `string` | `null` | no |
+| <a name="input_create_ingress_class"></a> [create\_ingress\_class](#input\_create\_ingress\_class) | Create the EKS Auto Mode IngressClassParams and IngressClass for the built-in ALB controller. | `bool` | `false` | no |
 | <a name="input_create_namespace"></a> [create\_namespace](#input\_create\_namespace) | Create the Kubernetes namespace if it does not already exist. | `bool` | `true` | no |
 | <a name="input_create_wiki_admin_credentials"></a> [create\_wiki\_admin\_credentials](#input\_create\_wiki\_admin\_credentials) | Generate an initial Wiki.js admin password, store it with the admin email in an AWS Secrets Manager secret, and sync the password into a Kubernetes Secret referenced via the chart's `admin.existingSecret` value. The email is passed through `wiki_admin_email`. | `bool` | `false` | no |
 | <a name="input_eks_cluster_name"></a> [eks\_cluster\_name](#input\_eks\_cluster\_name) | Name of the EKS cluster to register the Pod Identity association against. Required when use\_secrets\_store\_csi\_driver is true. | `string` | `null` | no |
@@ -63,6 +68,7 @@ No modules.
 | <a name="input_hpa_min_replicas"></a> [hpa\_min\_replicas](#input\_hpa\_min\_replicas) | Minimum replicas for the HPA. | `number` | `1` | no |
 | <a name="input_hpa_target_cpu"></a> [hpa\_target\_cpu](#input\_hpa\_target\_cpu) | Target average CPU utilization (%) for the HPA. | `number` | `60` | no |
 | <a name="input_hpa_target_memory"></a> [hpa\_target\_memory](#input\_hpa\_target\_memory) | Target average memory utilization (%) for the HPA. | `number` | `75` | no |
+| <a name="input_ingress_class_name"></a> [ingress\_class\_name](#input\_ingress\_class\_name) | Name of the IngressClass / IngressClassParams to create. | `string` | `"alb"` | no |
 | <a name="input_ingress_name"></a> [ingress\_name](#input\_ingress\_name) | Name of the Kubernetes Ingress resource to read back when `expose_ingress_hostname` is true. Required when `expose_ingress_hostname` is set. | `string` | `null` | no |
 | <a name="input_namespace"></a> [namespace](#input\_namespace) | Kubernetes namespace for the release. | `string` | `"default"` | no |
 | <a name="input_pod_identity_service_account"></a> [pod\_identity\_service\_account](#input\_pod\_identity\_service\_account) | Name of the Kubernetes ServiceAccount (created by the Helm chart) that reads the RDS secret via the Secrets Store CSI Driver. Required when use\_secrets\_store\_csi\_driver is true. | `string` | `null` | no |

@@ -34,13 +34,11 @@ dependency "vpc" {
   config_path = "../vpc"
 
   # The AMP scraper's ENIs must land in subnets actually associated with the
-  # EKS cluster's VPC config. This cluster's worker nodes run in the public
-  # subnets and the control plane uses the intra subnets (NAT Gateway was
-  # removed, see issue #32) -- the intra subnets are what EKS reports back
-  # as the cluster's resourcesVpcConfig.subnetIds, so that's what the
-  # scraper has to use (private_subnets are unrelated to this cluster and
-  # the scraper creation fails with "Subnet ... is not associated with
-  # provided EKS Cluster").
+  # EKS cluster's VPC config. Auto Mode nodes use the private subnets, but
+  # the control plane is configured with the intra subnets, which is what
+  # EKS reports back as the cluster's resourcesVpcConfig.subnetIds -- so the
+  # scraper has to use those (the scraper creation fails with "Subnet ... is
+  # not associated with provided EKS Cluster" otherwise).
   mock_outputs = {
     intra_subnets = ["subnet-00000000000000001", "subnet-00000000000000002", "subnet-00000000000000003"]
   }

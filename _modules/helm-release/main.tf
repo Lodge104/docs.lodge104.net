@@ -141,15 +141,6 @@ resource "kubernetes_manifest" "rds_secret_provider_class" {
           }
         ])
       }
-      secretObjects = [
-        {
-          secretName = var.rds_secret_name
-          type       = "Opaque"
-          data = [
-            { objectName = var.rds_secret_key, key = var.rds_secret_key }
-          ]
-        }
-      ]
     }
   }
 
@@ -250,6 +241,58 @@ resource "helm_release" "this" {
     kubernetes_secret_v1.rds_credentials,
     kubernetes_secret_v1.wiki_admin,
   ]
+}
+
+
+# EKS Auto Mode's built-in ALB controller takes load-balancer-wide settings
+# from an IngressClassParams, not from annotations on the IngressClass.
+resource "kubernetes_manifest" "ingress_class_params" {
+  count = var.create_ingress_class ? 1 : 0
+
+  manifest = {
+    apiVersion = "eks.amazonaws.com/v1"
+    kind       = "IngressClassParams"
+    metadata = {
+      name = var.ingress_class_name
+    }
+    spec = {
+      scheme          = "internet-facing"
+      targetType      = "ip"
+      certificateARNs = [var.acm_certificate_arn]
+      loadBalancerAttributes = {
+        "idle_timeout.timeout_seconds" = "120"
+        "routing.http2.enabled"        = "true"
+      }
+      # Only CloudFront's origin-facing IPs may reach the ALB; direct hits
+      # would bypass CloudFront/WAF.
+      prefixListsIDs = [var.cloudfront_prefix_list_id]
+    }
+  }
+}
+
+resource "kubernetes_manifest" "ingress_class" {
+  count = var.create_ingress_class ? 1 : 0
+
+  manifest = {
+    apiVersion = "networking.k8s.io/v1"
+    kind       = "IngressClass"
+    metadata = {
+      name = var.ingress_class_name
+      annotations = {
+        "ingressclass.kubernetes.io/is-default-class" = "true"
+      }
+    }
+    spec = {
+      controller = "eks.amazonaws.com/alb"
+      parameters = {
+        apiGroup = "eks.amazonaws.com"
+        kind     = "IngressClassParams"
+        name     = var.ingress_class_name
+      }
+    }
+  }
+
+  depends_on = [kubernetes_manifest.ingress_class_params]
 }
 
 # The Wiki.js chart has no HPA support of its own, so the release's Deployment

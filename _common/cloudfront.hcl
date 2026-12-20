@@ -1,7 +1,6 @@
 # -----------------------------------------------------------------------------
 # cloudfront – Wiki.js CloudFront distribution in front of the ALB origin
-# (origin.<env>.docs.<domain>), with WAF, static-asset cache policy and
-# branded 502/503/403 error pages.
+# (origin.<env>.docs.<domain>), with WAF and branded 502/503/403 error pages.
 #
 # Env-level knobs (<env>/env.hcl):
 #   serves_root_domain              also alias docs.<domain>

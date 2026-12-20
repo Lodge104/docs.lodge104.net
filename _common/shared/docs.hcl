@@ -13,4 +13,10 @@ locals {
   chart_version = "3.10.2"
   release_name  = "wiki"
   namespace     = "wiki"
+
+  # Private mirror of ghcr.io/requarks/wiki (Auto Mode nodes have no
+  # internet egress). `image_tag` is the upstream version; the mirror script
+  # pushes it to the ECR repository below.
+  image_tag        = "3.10.2"
+  image_repository = "requarks/wiki"
 }
