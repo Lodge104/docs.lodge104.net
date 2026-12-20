@@ -27,6 +27,8 @@ resource "helm_release" "nodes" {
       name                   = var.name
       nodeRoleName           = var.node_role_name
       clusterSecurityGroupId = var.cluster_security_group_id
+      clusterTagKey          = "kubernetes.io/cluster/${var.cluster_name}"
+      clusterTagValue        = "shared"
       architecture           = var.architecture
       capacityTypes          = var.capacity_types
       instanceCategories     = var.instance_categories

@@ -1,6 +1,8 @@
 name: eks-auto-mode
 nodeRoleName: ""
 clusterSecurityGroupId: ""
+clusterTagKey: ""
+clusterTagValue: "shared"
 architecture: arm64
 capacityTypes:
   - on-demand
