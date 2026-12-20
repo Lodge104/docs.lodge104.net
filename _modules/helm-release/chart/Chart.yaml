@@ -1,0 +1,5 @@
+apiVersion: v2
+name: wiki-infra
+description: Wiki.js supporting Kubernetes resources (SecretProviderClass, IngressClass)
+type: application
+version: 1.0.0

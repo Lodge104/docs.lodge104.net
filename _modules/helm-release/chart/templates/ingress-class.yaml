@@ -1,0 +1,31 @@
+{{- if .Values.createIngressClass }}
+apiVersion: eks.amazonaws.com/v1
+kind: IngressClassParams
+metadata:
+  name: {{ .Values.ingressClassName }}
+spec:
+  scheme: internet-facing
+  targetType: ip
+  certificateARNs:
+    - {{ .Values.acmCertificateArn }}
+  loadBalancerAttributes:
+    idle_timeout.timeout_seconds: "120"
+    routing.http2.enabled: "true"
+  # Only CloudFront's origin-facing IPs may reach the ALB; direct hits would
+  # bypass CloudFront/WAF.
+  prefixListsIDs:
+    - {{ .Values.cloudfrontPrefixListId }}
+---
+apiVersion: networking.k8s.io/v1
+kind: IngressClass
+metadata:
+  name: {{ .Values.ingressClassName }}
+  annotations:
+    ingressclass.kubernetes.io/is-default-class: "true"
+spec:
+  controller: eks.amazonaws.com/alb
+  parameters:
+    apiGroup: eks.amazonaws.com
+    kind: IngressClassParams
+    name: {{ .Values.ingressClassName }}
+{{- end }}

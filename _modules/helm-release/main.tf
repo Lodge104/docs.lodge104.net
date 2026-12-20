@@ -33,6 +33,38 @@ resource "kubernetes_namespace_v1" "this" {
   }
 }
 
+# Supporting Kubernetes resources (SecretProviderClass, IngressClass) are
+# installed as a small local Helm chart rather than kubernetes_manifest
+# resources. kubernetes_manifest calls the Kubernetes API during plan, which
+# breaks offline/mock planning (and first-apply before the cluster exists);
+# a Helm release only needs the API at apply time.
+resource "helm_release" "infra" {
+  name      = "${var.release_name}-infra"
+  chart     = "${path.module}/chart"
+  namespace = var.namespace
+  atomic    = true
+  wait      = true
+
+  values = [
+    yamlencode({
+      namespace   = var.namespace
+      releaseName = var.release_name
+
+      useSecretsStore = var.use_secrets_store_csi_driver
+      rdsSecretName   = var.rds_secret_name
+      rdsSecretKey    = var.rds_secret_key
+      rdsSecretArn    = var.rds_master_user_secret_arn
+
+      createIngressClass     = var.create_ingress_class
+      ingressClassName       = var.ingress_class_name
+      acmCertificateArn      = var.acm_certificate_arn
+      cloudfrontPrefixListId = var.cloudfront_prefix_list_id
+    })
+  ]
+
+  depends_on = [kubernetes_namespace_v1.this]
+}
+
 # Optionally sync the RDS-managed master user password (AWS Secrets Manager)
 # into a Kubernetes Secret the chart's externalDatabase.parameters
 # existingSecret can reference, instead of requiring it to be created
@@ -115,36 +147,6 @@ resource "aws_eks_pod_identity_association" "rds_secret_reader" {
   namespace       = var.namespace
   service_account = var.pod_identity_service_account
   role_arn        = aws_iam_role.rds_secret_reader[0].arn
-}
-
-resource "kubernetes_manifest" "rds_secret_provider_class" {
-  count = var.use_secrets_store_csi_driver ? 1 : 0
-
-  manifest = {
-    apiVersion = "secrets-store.csi.x-k8s.io/v1"
-    kind       = "SecretProviderClass"
-    metadata = {
-      name      = "${var.release_name}-rds"
-      namespace = var.namespace
-    }
-    spec = {
-      provider = "aws"
-      parameters = {
-        usePodIdentity = "true"
-        objects = yamlencode([
-          {
-            objectName = var.rds_master_user_secret_arn
-            objectType = "secretsmanager"
-            jmesPath = [
-              { path = "password", objectAlias = var.rds_secret_key }
-            ]
-          }
-        ])
-      }
-    }
-  }
-
-  depends_on = [aws_eks_pod_identity_association.rds_secret_reader, kubernetes_namespace_v1.this]
 }
 
 # Generate the initial Wiki.js administrator password, store it (with the
@@ -240,61 +242,13 @@ resource "helm_release" "this" {
     kubernetes_namespace_v1.this,
     kubernetes_secret_v1.rds_credentials,
     kubernetes_secret_v1.wiki_admin,
+    helm_release.infra,
   ]
 }
 
 
 # EKS Auto Mode's built-in ALB controller takes load-balancer-wide settings
 # from an IngressClassParams, not from annotations on the IngressClass.
-resource "kubernetes_manifest" "ingress_class_params" {
-  count = var.create_ingress_class ? 1 : 0
-
-  manifest = {
-    apiVersion = "eks.amazonaws.com/v1"
-    kind       = "IngressClassParams"
-    metadata = {
-      name = var.ingress_class_name
-    }
-    spec = {
-      scheme          = "internet-facing"
-      targetType      = "ip"
-      certificateARNs = [var.acm_certificate_arn]
-      loadBalancerAttributes = {
-        "idle_timeout.timeout_seconds" = "120"
-        "routing.http2.enabled"        = "true"
-      }
-      # Only CloudFront's origin-facing IPs may reach the ALB; direct hits
-      # would bypass CloudFront/WAF.
-      prefixListsIDs = [var.cloudfront_prefix_list_id]
-    }
-  }
-}
-
-resource "kubernetes_manifest" "ingress_class" {
-  count = var.create_ingress_class ? 1 : 0
-
-  manifest = {
-    apiVersion = "networking.k8s.io/v1"
-    kind       = "IngressClass"
-    metadata = {
-      name = var.ingress_class_name
-      annotations = {
-        "ingressclass.kubernetes.io/is-default-class" = "true"
-      }
-    }
-    spec = {
-      controller = "eks.amazonaws.com/alb"
-      parameters = {
-        apiGroup = "eks.amazonaws.com"
-        kind     = "IngressClassParams"
-        name     = var.ingress_class_name
-      }
-    }
-  }
-
-  depends_on = [kubernetes_manifest.ingress_class_params]
-}
-
 # The Wiki.js chart has no HPA support of its own, so the release's Deployment
 # is scaled here. metrics-server (enabled in eks-addons) supplies the
 # cpu/memory utilization metrics.
