@@ -3,6 +3,12 @@ variable "release_name" {
   type        = string
 }
 
+variable "chart_path" {
+  description = "Absolute path to a local chart directory. When set, repository/chart/chart_version are ignored and the local chart is used."
+  type        = string
+  default     = null
+}
+
 variable "repository" {
   description = "Helm chart OCI repository URL (e.g. oci://ghcr.io/requarks/charts)."
   type        = string

@@ -19,9 +19,3 @@ variable "secrets_store_csi_driver_provider" {
   type        = bool
   default     = true
 }
-
-variable "cloudwatch_observability" {
-  description = "Install the Amazon CloudWatch Observability add-on (Container Insights)."
-  type        = bool
-  default     = true
-}

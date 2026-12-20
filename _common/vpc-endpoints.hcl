@@ -33,6 +33,7 @@ locals {
     "sts",
     "logs",
     "monitoring",
+    "xray",
     "secretsmanager",
     "elasticloadbalancing",
     "acm",

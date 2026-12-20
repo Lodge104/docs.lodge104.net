@@ -6,7 +6,6 @@
 # agent. This stack only installs the remaining managed add-ons:
 #   - metrics-server                 (HPA cpu/memory metrics)
 #   - aws-secrets-store-csi-driver-provider (Secrets Manager -> pod volumes)
-#   - amazon-cloudwatch-observability (Container Insights)
 #
 # Add-ons are created as EKS managed add-ons (aws_eks_addon) rather than Helm
 # releases so there is no in-cluster controller to maintain.
@@ -47,10 +46,6 @@ dependency "eks_auto_mode" {
 inputs = {
   cluster_name    = dependency.eks.outputs.cluster_name
   cluster_version = dependency.eks.outputs.cluster_version
-
-  # CloudWatch Observability uses Pod Identity for the cloudwatch-agent
-  # service account (same pattern as the previous Helm-based setup).
-  cloudwatch_observability = true
 
   secrets_store_csi_driver_provider = true
   metrics_server                    = true

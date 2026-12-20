@@ -35,6 +35,7 @@ locals {
   chart         = local.release.chart
   repository    = local.release.repository
   chart_version = local.release.chart_version
+  chart_path    = "${get_repo_root()}/_common/docs/chart"
   release_name  = local.release.release_name
   namespace     = local.release.namespace
   image_tag     = local.release.image_tag
@@ -129,10 +130,12 @@ dependency "alb_security_group" {
 
 # No outputs needed; enforces apply ordering so the managed add-ons exist
 # before the Wiki.js Ingress and pods.
-dependency "eks_addons" {
-  config_path = "../eks-addons"
+dependency "observability" {
+  config_path = "../observability"
 
-  mock_outputs                            = {}
+  mock_outputs = {
+    collector_endpoint = "http://cloudwatch-agent.amazon-cloudwatch.svc.cluster.local:4318"
+  }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
 }
@@ -141,7 +144,10 @@ dependency "ecr" {
   config_path = "${get_repo_root()}/global/ecr"
 
   mock_outputs = {
-    repository_url = "123456789012.dkr.ecr.${local.ctx.region}.amazonaws.com/${local.image_repo}"
+    repository_urls = {
+      (local.image_repo)                    = "123456789012.dkr.ecr.${local.ctx.region}.amazonaws.com/${local.image_repo}"
+      (local.release.adot_image_repository) = "123456789012.dkr.ecr.${local.ctx.region}.amazonaws.com/${local.release.adot_image_repository}"
+    }
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
@@ -194,6 +200,7 @@ inputs = merge(
     release_name  = local.release_name
     repository    = local.repository
     chart         = local.chart
+    chart_path    = local.chart_path
     chart_version = local.chart_version
     namespace     = local.namespace
     atomic        = true
@@ -229,6 +236,14 @@ inputs = merge(
 
     values = [
       file("${get_repo_root()}/_common/docs/base.yaml"),
+      yamlencode({
+        adot = {
+          enabled           = true
+          image             = "${dependency.ecr.outputs.repository_urls[local.release.adot_image_repository]}:${local.release.adot_image_tag}"
+          serviceName       = local.release_name
+          collectorEndpoint = dependency.observability.outputs.collector_endpoint
+        }
+      }),
       templatefile("${get_repo_root()}/_common/docs/env-values.yaml.tpl", merge(local.flags, {
         replica_count     = local.doc.replica_count
         resources_preset  = local.doc.resources_preset

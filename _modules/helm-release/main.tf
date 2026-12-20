@@ -217,9 +217,9 @@ resource "kubernetes_secret_v1" "wiki_admin" {
 
 resource "helm_release" "this" {
   name             = var.release_name
-  repository       = var.repository
-  chart            = var.chart
-  version          = var.chart_version
+  repository       = var.chart_path == null ? var.repository : null
+  chart            = var.chart_path == null ? var.chart : var.chart_path
+  version          = var.chart_path == null ? var.chart_version : null
   namespace        = var.namespace
   create_namespace = false
   timeout          = var.timeout

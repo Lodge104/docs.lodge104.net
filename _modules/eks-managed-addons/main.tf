@@ -12,7 +12,6 @@ data "aws_eks_addon_version" "this" {
   for_each = toset(concat(
     var.metrics_server ? ["metrics-server"] : [],
     var.secrets_store_csi_driver_provider ? ["aws-secrets-store-csi-driver-provider"] : [],
-    var.cloudwatch_observability ? ["amazon-cloudwatch-observability"] : [],
   ))
 
   addon_name         = each.value
@@ -49,53 +48,4 @@ resource "aws_eks_addon" "secrets_store_csi_driver_provider" {
       rotationPollInterval = "2m"
     }
   })
-}
-
-# CloudWatch Observability (Container Insights) with Pod Identity for the
-# cloudwatch-agent service account, so logs/metrics survive pod deletion.
-resource "aws_iam_role" "cloudwatch_observability" {
-  count = var.cloudwatch_observability ? 1 : 0
-
-  name = "${var.cluster_name}-cloudwatch-observability"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "pods.eks.amazonaws.com" }
-      Action    = ["sts:AssumeRole", "sts:TagSession"]
-    }]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "cloudwatch_observability_agent" {
-  count = var.cloudwatch_observability ? 1 : 0
-
-  role       = aws_iam_role.cloudwatch_observability[0].name
-  policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
-}
-
-resource "aws_iam_role_policy_attachment" "cloudwatch_observability_xray" {
-  count = var.cloudwatch_observability ? 1 : 0
-
-  role       = aws_iam_role.cloudwatch_observability[0].name
-  policy_arn = "arn:aws:iam::aws:policy/AWSXrayWriteOnlyAccess"
-}
-
-resource "aws_eks_addon" "cloudwatch_observability" {
-  count = var.cloudwatch_observability ? 1 : 0
-
-  cluster_name  = var.cluster_name
-  addon_name    = "amazon-cloudwatch-observability"
-  addon_version = data.aws_eks_addon_version.this["amazon-cloudwatch-observability"].version
-
-  pod_identity_association {
-    role_arn        = aws_iam_role.cloudwatch_observability[0].arn
-    service_account = "cloudwatch-agent"
-  }
-
-  depends_on = [
-    aws_iam_role_policy_attachment.cloudwatch_observability_agent,
-    aws_iam_role_policy_attachment.cloudwatch_observability_xray,
-  ]
 }
