@@ -200,7 +200,7 @@ pre-commit run --all-files
 - [`_common/README.md`](_common/README.md) – configuration guide, env knobs,
   Terragrunt gotchas
 - [`_modules/`](_modules) – module READMEs (auto-mode, ecr-repository,
-  helm-release, vpc-endpoints, ses-smtp-user)
+  helm-release, vpc-endpoints, ses-smtp-user, s3-storage)
 
 ## License
 
