@@ -21,7 +21,7 @@ terraform {
 }
 
 inputs = {
-  name                   = "ses-smtp-${local.ctx.env}"
+  name                   = "${local.ctx.name}-ses-smtp"
   domain                 = local.ctx.domain
   region                 = local.ctx.region
   secret_name            = "${local.ctx.name}-ses-credentials"
