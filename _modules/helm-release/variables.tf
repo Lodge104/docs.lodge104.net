@@ -218,3 +218,15 @@ variable "cloudfront_prefix_list_id" {
   type        = string
   default     = null
 }
+
+variable "rds_ca_bundle_path" {
+  description = "Path to the RDS global CA bundle PEM. When set, a Kubernetes Secret is created and the chart mounts it for Aurora TLS verification."
+  type        = string
+  default     = null
+}
+
+variable "rds_ca_secret_name" {
+  description = "Name of the Kubernetes Secret holding the RDS CA bundle (key ca.crt)."
+  type        = string
+  default     = "wiki-rds-ca"
+}

@@ -77,6 +77,26 @@ data "aws_secretsmanager_secret_version" "rds_master_user" {
   secret_id = var.rds_master_user_secret_arn
 }
 
+# Public Amazon RDS CA bundle used to verify the Aurora endpoint's TLS
+# certificate. Mounted into the wiki pod via the chart's
+# externalDatabase.ssl.existingSecret setting.
+resource "kubernetes_secret_v1" "rds_ca" {
+  count = var.rds_ca_bundle_path != null ? 1 : 0
+
+  metadata {
+    name      = var.rds_ca_secret_name
+    namespace = var.namespace
+  }
+
+  data = {
+    "ca.crt" = file(var.rds_ca_bundle_path)
+  }
+
+  type = "Opaque"
+
+  depends_on = [kubernetes_namespace_v1.this]
+}
+
 resource "kubernetes_secret_v1" "rds_credentials" {
   count = var.rds_master_user_secret_arn != null && !var.use_secrets_store_csi_driver ? 1 : 0
 
@@ -241,6 +261,7 @@ resource "helm_release" "this" {
   depends_on = [
     kubernetes_namespace_v1.this,
     kubernetes_secret_v1.rds_credentials,
+    kubernetes_secret_v1.rds_ca,
     kubernetes_secret_v1.wiki_admin,
     helm_release.infra,
   ]

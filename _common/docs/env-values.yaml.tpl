@@ -28,6 +28,10 @@ externalDatabase:
   # (enabled: false) by this block's `parameters`.
   ssl:
     enabled: true
+    # Verify Aurora's certificate against the RDS global CA bundle mounted
+    # from the Kubernetes Secret created by _modules/helm-release.
+    existingSecret: ${rds_ca_secret_name}
+    caKey: ca.crt
 
 # No persistent data volume: /wiki/data is a per-replica cache, which is
 # rebuilt from the database / Git remote. Auto Mode nodes are replaced often

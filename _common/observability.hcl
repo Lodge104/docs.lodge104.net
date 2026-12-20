@@ -26,8 +26,6 @@ dependency "eks" {
     cluster_name                       = local.ctx.name
     cluster_endpoint                   = "https://example.eks.amazonaws.com"
     cluster_certificate_authority_data = base64encode(file("${get_repo_root()}/_common/mock-ca.pem"))
-    oidc_provider_arn                  = "arn:aws:iam::123456789012:oidc-provider/oidc.eks.${local.ctx.region}.amazonaws.com/id/00000000000000000000000000000000"
-    oidc_provider                      = "oidc.eks.${local.ctx.region}.amazonaws.com/id/00000000000000000000000000000000"
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
@@ -88,9 +86,6 @@ generate "helm_provider" {
 inputs = {
   name              = local.ctx.name
   cluster_name      = dependency.eks.outputs.cluster_name
-  oidc_provider_arn = dependency.eks.outputs.oidc_provider_arn
-  oidc_provider     = dependency.eks.outputs.oidc_provider
-
   agent_repository    = dependency.ecr.outputs.repository_urls[local.shared.cloudwatch_agent_image_repository]
   agent_tag           = local.shared.cloudwatch_agent_image_tag
   operator_repository = dependency.ecr.outputs.repository_urls[local.shared.cloudwatch_agent_operator_repository]

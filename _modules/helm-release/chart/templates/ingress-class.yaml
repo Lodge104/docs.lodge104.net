@@ -9,8 +9,10 @@ spec:
   certificateARNs:
     - {{ .Values.acmCertificateArn }}
   loadBalancerAttributes:
-    idle_timeout.timeout_seconds: "120"
-    routing.http2.enabled: "true"
+    - key: idle_timeout.timeout_seconds
+      value: "120"
+    - key: routing.http2.enabled
+      value: "true"
   # Only CloudFront's origin-facing IPs may reach the ALB; direct hits would
   # bypass CloudFront/WAF.
   prefixListsIDs:

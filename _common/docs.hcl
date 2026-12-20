@@ -208,6 +208,8 @@ inputs = merge(
     rds_master_user_secret_arn = dependency.rds.outputs.cluster_master_user_secret[0].secret_arn
     rds_secret_name            = local.rds_secret_name
     rds_secret_key             = "password"
+    rds_ca_bundle_path         = "${get_repo_root()}/_common/docs/rds-global-bundle.pem"
+    rds_ca_secret_name         = "wiki-rds-ca"
 
     # The RDS secret is mounted via the AWS Secrets Store CSI Driver (Pod
     # Identity) instead of a static Terraform-managed snapshot, so it stays in
@@ -251,6 +253,7 @@ inputs = merge(
         pdb_min_available = try(local.doc.pdb_min_available, 1)
         db_host           = dependency.rds.outputs.cluster_endpoint
         db_user           = local.rds.master_username
+        rds_ca_secret_name = "wiki-rds-ca"
         db_name           = local.rds.database_name
         rds_secret_name   = local.rds_secret_name
         resources         = local.resource_presets[local.doc.resources_preset]

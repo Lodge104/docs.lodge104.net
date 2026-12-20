@@ -8,16 +8,6 @@ variable "cluster_name" {
   type        = string
 }
 
-variable "oidc_provider_arn" {
-  description = "EKS OIDC provider ARN used for IRSA."
-  type        = string
-}
-
-variable "oidc_provider" {
-  description = "EKS OIDC provider host (no https://)."
-  type        = string
-}
-
 variable "agent_repository" {
   description = "ECR registry/repository for the CloudWatch Agent image."
   type        = string
