@@ -71,6 +71,17 @@ generate "helm_provider" {
         }
       }
     }
+
+    provider "kubernetes" {
+      host                   = "${dependency.eks.outputs.cluster_endpoint}"
+      cluster_ca_certificate = base64decode("${dependency.eks.outputs.cluster_certificate_authority_data}")
+
+      exec {
+        api_version = "client.authentication.k8s.io/v1"
+        command     = "aws"
+        args        = ["eks", "get-token", "--cluster-name", "${dependency.eks.outputs.cluster_name}", "--region", "${local.ctx.region}"]
+      }
+    }
   EOF
 }
 
