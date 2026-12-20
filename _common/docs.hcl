@@ -254,7 +254,7 @@ inputs = merge(
         db_name           = local.rds.database_name
         rds_secret_name   = local.rds_secret_name
         resources         = local.resource_presets[local.doc.resources_preset]
-        image_repository  = dependency.ecr.outputs.repository_url
+        image_repository  = dependency.ecr.outputs.repository_urls[local.image_repo]
         image_tag         = local.image_tag
       })),
       templatefile("${get_repo_root()}/_common/docs/ingress.yaml.tpl", {
