@@ -135,6 +135,13 @@ cd test
 terragrunt run --all plan
 ```
 
+To tear the whole environment down, use `terragrunt run --all destroy` rather
+than destroying stacks in arbitrary order. In particular, `docs` must be
+destroyed before `eks-addons`: the `wiki-infra` Helm release contains a
+`SecretProviderClass`, and Helm cannot build its delete plan after the Secrets
+Store CSI Driver add-on has removed that CRD. This ordering is encoded in
+`_common/docs.hcl`.
+
 State lives in `s3://net-lodge104-docs-terraform-state/<stack path>/terraform.tfstate`
 with S3-native locking. For read-only checks use `terragrunt plan -lock=false`.
 

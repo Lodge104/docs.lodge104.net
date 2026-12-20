@@ -163,6 +163,17 @@ dependency "eks_auto_mode" {
   mock_outputs_merge_strategy_with_state  = "shallow"
 }
 
+# Ordering-only dependency (no outputs): keep eks-addons (and the Secrets
+# Store CSI Driver's SecretProviderClass CRD) alive until after the
+# wiki-infra Helm release is uninstalled during `run --all destroy`.
+# Otherwise Helm cannot build its delete plan for the SecretProviderClass
+# once the CRD is gone, and the release is left stuck "uninstalling". A
+# `dependencies` block is used instead of `dependency` because there are no
+# outputs to read (and the add-ons state is legitimately empty after destroy).
+dependencies {
+  paths = ["../eks-addons"]
+}
+
 generate "helm_provider" {
   path      = "helm_provider.tf"
   if_exists = "overwrite_terragrunt"
