@@ -28,10 +28,9 @@ locals {
   origin_read_timeout = try(local.ctx.env_vars.cloudfront_origin_read_timeout, 60)
   access_logs         = try(local.ctx.env_vars.cloudfront_access_logs, false)
 
-  aliases = concat(
-    [local.ctx.env_domain],
-    local.ctx.serves_root_domain ? ["docs.${local.ctx.domain}"] : [],
-  )
+  # Prod serves docs.<domain> directly; other envs use
+  # <env>.docs.<domain>. There is no separate prod.<env-domain> alias.
+  aliases = [local.ctx.env_domain]
 
   # Shared https-only custom origin settings (ALB + error-page origins).
   https_origin = {

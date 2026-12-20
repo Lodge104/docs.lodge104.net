@@ -116,8 +116,8 @@ locals {
 | `region` | `us-east-1` |
 | `project` / `domain` | `net-lodge104-docs` / `lodge104.net` |
 | `name` | `net-lodge104-docs-dev` – canonical resource-name prefix |
-| `env_domain` | `dev.docs.lodge104.net` (`null` in `global/`) |
-| `docs_domain` | `dev.docs.lodge104.net`; `docs.lodge104.net` in the env with `serves_root_domain` |
+| `env_domain` | `dev.docs.lodge104.net`; `docs.lodge104.net` in prod (`null` in `global/`) |
+| `docs_domain` | same as `env_domain` |
 | `is_prod`, `serves_root_domain` | flags, see knobs above |
 | `parent_zone_id`, `alb_hosted_zone_id` | from `project.hcl` / `region.hcl` |
 | `env_vars`, `region_vars`, `project_vars` | raw `locals` of `env.hcl` / `region.hcl` / `project.hcl` |

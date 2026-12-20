@@ -26,10 +26,10 @@ terraform {
   source = "tfr:///terraform-aws-modules/acm/aws?version=5.1.1"
 }
 
-# The env's delegated zone. Also a dependency when validating in the parent
-# zone, so the env zone/delegation is always created first.
+# Prod's cert validates in the shared docs.<domain> zone; other envs use
+# their own delegated zone.
 dependency "zone" {
-  config_path = "${get_repo_root()}/global/route53-${local.ctx.env}"
+  config_path = "${get_repo_root()}/global/${local.ctx.serves_root_domain ? "route53-docs" : "route53-${local.ctx.env}"}"
 
   mock_outputs = {
     id = lookup(local.mock_zone_ids, local.ctx.env, "Z0000000000000")
@@ -38,29 +38,16 @@ dependency "zone" {
   mock_outputs_merge_strategy_with_state  = "shallow"
 }
 
-# docs.<domain> lives in the docs.<domain> hosted zone, which is delegated
-# from the parent zone (global/route53-parent). <env>.docs.<domain> and its
-# wildcard stay in the env's own delegated zone (zone_id).
-dependency "docs_zone" {
-  config_path = "${get_repo_root()}/global/route53-docs"
-
-  mock_outputs = {
-    id = "Z0000000000000"
-  }
-  mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
-  mock_outputs_merge_strategy_with_state  = "shallow"
-}
-
 inputs = {
   domain_name = local.ctx.env_domain
-  subject_alternative_names = concat(
-    ["*.${local.ctx.env_domain}"],
-    local.ctx.serves_root_domain ? local.docs_root_sans : [],
-  )
+  # Prod serves docs.<domain> directly from the docs zone, so its cert is
+  # just that name (a wildcard would be redundant and would also need a
+  # validation record in the parent zone, where the name is only delegated).
+  # Other envs use <env>.docs.<domain> + wildcard in their own zone.
+  subject_alternative_names = local.ctx.serves_root_domain ? [] : ["*.${local.ctx.env_domain}"]
 
   validation_method   = "DNS"
   wait_for_validation = true
 
   zone_id = dependency.zone.outputs.id
-  zones   = local.ctx.serves_root_domain ? { for d in local.docs_root_sans : d => dependency.docs_zone.outputs.id } : {}
 }

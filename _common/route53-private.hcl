@@ -1,6 +1,7 @@
 # -----------------------------------------------------------------------------
 # route53-private – private hosted zone <env>.docs.<domain> attached to the env
 # VPC, with in-VPC aliases for backing services (e.g. database.<env>.docs...).
+# For prod, env_domain is docs.<domain>, so the private zone uses that name.
 #
 # Full Terragrunt fragment included by <env>/<region>/route53-private/
 # terragrunt.hcl. Env shims only carry real overrides in `inputs`.

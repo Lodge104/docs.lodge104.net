@@ -73,18 +73,18 @@ locals {
 
   is_prod = try(local.env_vars.is_prod, local.env == "prod")
 
-  # Per-env delegated zone / hostname, e.g. "dev.docs.lodge104.net" (null in
-  # global/, where stacks are not tied to a single env).
-  env_domain = local.is_global ? null : "${local.env}.docs.${local.domain}"
-
-  # Whether this env also serves docs.<domain> in addition to its own
-  # env_domain. Set in <env>/env.hcl (prod).
+  # Whether this env serves the canonical docs.<domain> hostname. Set in
+  # prod/env.hcl.
   serves_root_domain = try(local.env_vars.serves_root_domain, false)
 
-  # Canonical public hostname for the wiki: docs.<domain> in the env that
-  # serves the docs root (prod), <env>.docs.<domain> elsewhere. Null in
-  # global/, where stacks are not tied to a single env.
-  docs_domain = local.is_global ? null : (local.serves_root_domain ? "docs.${local.domain}" : "${local.env}.docs.${local.domain}")
+  # Per-env public DNS name. Envs that serve the docs root (prod) use
+  # docs.<domain> itself and have no separate <env>.docs.<domain> zone;
+  # other envs use <env>.docs.<domain>.
+  env_domain = local.is_global ? null : (local.serves_root_domain ? "docs.${local.domain}" : "${local.env}.docs.${local.domain}")
+
+  # Canonical public hostname for the wiki (same as env_domain now that
+  # prod lives directly in the docs zone).
+  docs_domain = local.is_global ? null : local.env_domain
 
   # Public hosted zone of the apex domain (see project.hcl).
   parent_zone_id = local.project_vars.parent_zone_id

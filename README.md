@@ -43,13 +43,15 @@ flowchart LR
 
 | Env | Hostname | Notes |
 |---|---|---|
-| `prod` | `docs.lodge104.net` (also `prod.docs.lodge104.net`) | On-demand + spot nodes, HPA up to 6, deletion protection, 30-day backups |
+| `prod` | `docs.lodge104.net` | On-demand + spot nodes, HPA up to 6, deletion protection, 30-day backups |
 | `test` | `test.docs.lodge104.net` | Production-like, smaller |
 | `dev` | `dev.docs.lodge104.net` | Spot nodes, no HPA/PDB, cheapest settings |
 
 All envs run in `us-east-1`. DNS is delegated as
-`lodge104.net → docs.lodge104.net → <env>.docs.lodge104.net`. Account-wide
-pieces (DNS zones and the shared ECR repository) live in `global/`.
+`lodge104.net → docs.lodge104.net → {dev,test}.docs.lodge104.net`. Prod
+serves `docs.lodge104.net` directly from the shared zone (no separate prod
+zone); dev/test have their own delegated zones. Account-wide pieces (DNS
+zones and the shared ECR repository) live in `global/`.
 
 ## Repository layout
 
@@ -111,7 +113,9 @@ Code) has everything installed. To work locally you need:
    ```bash
    scripts/mirror-wiki-image.sh prod us-east-1
    ```
-3. Apply each environment (`vpc`, `vpc-endpoints`, `eks`, `eks-auto-mode`,
+3. Apply `global/route53-docs` (and `global/route53-parent` for the
+   delegation) before the env zones.
+4. Apply each environment (`vpc`, `vpc-endpoints`, `eks`, `eks-auto-mode`,
    `eks-addons`, `rds`, `docs`, ...). `terragrunt run --all apply` handles the
    dependency order.
 

@@ -1,13 +1,14 @@
 # -----------------------------------------------------------------------------
-# route53-zone – public hosted zone with DNSSEC, one per env
+# route53-zone – public hosted zone with DNSSEC, one per non-prod env
 # (<env>.docs.<domain>, from global/route53-<env>) plus the shared
-# docs.<domain> parent of those (global/route53-docs).
+# docs.<domain> zone (global/route53-docs). Prod has no child zone; it serves
+# docs.<domain> directly from global/route53-docs.
 #
 # The zone name is derived from the stack folder (global/route53-<env> ->
 # "<env>.docs.<domain>", global/route53-docs -> "docs.<domain>"); a shim can still
 # override it with a one-line `inputs = { name = ... }`.
 #
-# Full Terragrunt fragment included by global/route53-{dev,test,prod,wp}/
+# Full Terragrunt fragment included by global/route53-{dev,test,docs}/
 # terragrunt.hcl.
 # -----------------------------------------------------------------------------
 
