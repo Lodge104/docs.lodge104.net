@@ -247,18 +247,18 @@ inputs = merge(
         }
       }),
       templatefile("${get_repo_root()}/_common/docs/env-values.yaml.tpl", merge(local.flags, {
-        replica_count     = local.doc.replica_count
-        resources_preset  = local.doc.resources_preset
-        pdb_create        = local.doc.pdb_create
-        pdb_min_available = try(local.doc.pdb_min_available, 1)
-        db_host           = dependency.rds.outputs.cluster_endpoint
-        db_user           = local.rds.master_username
+        replica_count      = local.doc.replica_count
+        resources_preset   = local.doc.resources_preset
+        pdb_create         = local.doc.pdb_create
+        pdb_min_available  = try(local.doc.pdb_min_available, 1)
+        db_host            = dependency.rds.outputs.cluster_endpoint
+        db_user            = local.rds.master_username
         rds_ca_secret_name = "wiki-rds-ca"
-        db_name           = local.rds.database_name
-        rds_secret_name   = local.rds_secret_name
-        resources         = local.resource_presets[local.doc.resources_preset]
-        image_repository  = dependency.ecr.outputs.repository_urls[local.image_repo]
-        image_tag         = local.image_tag
+        db_name            = local.rds.database_name
+        rds_secret_name    = local.rds_secret_name
+        resources          = local.resource_presets[local.doc.resources_preset]
+        image_repository   = dependency.ecr.outputs.repository_urls[local.image_repo]
+        image_tag          = local.image_tag
       })),
       templatefile("${get_repo_root()}/_common/docs/ingress.yaml.tpl", {
         hosts = distinct([local.wiki_host, local.ctx.env_domain, "origin.${local.ctx.env_domain}"])

@@ -84,8 +84,8 @@ generate "helm_provider" {
 }
 
 inputs = {
-  name              = local.ctx.name
-  cluster_name      = dependency.eks.outputs.cluster_name
+  name                = local.ctx.name
+  cluster_name        = dependency.eks.outputs.cluster_name
   agent_repository    = dependency.ecr.outputs.repository_urls[local.shared.cloudwatch_agent_image_repository]
   agent_tag           = local.shared.cloudwatch_agent_image_tag
   operator_repository = dependency.ecr.outputs.repository_urls[local.shared.cloudwatch_agent_operator_repository]
