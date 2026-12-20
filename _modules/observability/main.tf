@@ -24,16 +24,8 @@ resource "aws_iam_role" "collector" {
     Version = "2012-10-17"
     Statement = [{
       Effect = "Allow"
-      Principal = {
-        Federated = var.oidc_provider_arn
-      }
-      Action = "sts:AssumeRoleWithWebIdentity"
-      Condition = {
-        StringEquals = {
-          "${var.oidc_provider}:sub" = "system:serviceaccount:amazon-cloudwatch:cloudwatch-agent"
-          "${var.oidc_provider}:aud" = "sts.amazonaws.com"
-        }
-      }
+      Principal = { Service = "pods.eks.amazonaws.com" }
+      Action    = ["sts:AssumeRole", "sts:TagSession"]
     }]
   })
 }
@@ -41,6 +33,15 @@ resource "aws_iam_role" "collector" {
 resource "aws_iam_role_policy_attachment" "collector" {
   role       = aws_iam_role.collector.name
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
+}
+
+resource "aws_eks_pod_identity_association" "collector" {
+  cluster_name    = var.cluster_name
+  namespace       = "amazon-cloudwatch"
+  service_account = "cloudwatch-agent"
+  role_arn        = aws_iam_role.collector.arn
+
+  depends_on = [aws_iam_role_policy_attachment.collector]
 }
 
 locals {
@@ -117,39 +118,4 @@ resource "helm_release" "cwagent" {
   ]
 
   depends_on = [aws_iam_role_policy_attachment.collector]
-}
-
-# The chart does not expose annotations on the agent ServiceAccount, so add
-# the IRSA annotation after the release creates it.
-resource "kubernetes_annotations" "collector" {
-  api_version = "v1"
-  kind        = "ServiceAccount"
-
-  metadata {
-    name      = "cloudwatch-agent"
-    namespace = "amazon-cloudwatch"
-  }
-
-  annotations = {
-    "eks.amazonaws.com/role-arn" = aws_iam_role.collector.arn
-  }
-
-  depends_on = [helm_release.cwagent]
-}
-
-# Restart the agent pods so they pick up the new ServiceAccount annotation.
-resource "kubernetes_annotations" "collector_restart" {
-  api_version = "apps/v1"
-  kind        = "DaemonSet"
-
-  metadata {
-    name      = "cloudwatch-agent"
-    namespace = "amazon-cloudwatch"
-  }
-
-  annotations = {
-    "omni.lodge104.net/irsa-role" = aws_iam_role.collector.arn
-  }
-
-  depends_on = [kubernetes_annotations.collector]
 }
