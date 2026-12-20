@@ -49,12 +49,14 @@ inputs = {
   enable_cluster_creator_admin_permissions = true
 
   # Auto Mode: AWS manages the compute, networking, load-balancing and
-  # storage capabilities. The built-in node pools are disabled; a custom
-  # arm64 NodePool is created by _common/eks-auto-mode.hcl so the cluster
-  # keeps using Graviton instances.
+  # storage capabilities. Built-in node pools are omitted; a custom arm64
+  # NodePool is created by _common/eks-auto-mode.hcl so the cluster keeps
+  # using Graviton instances. node_pools must be null (not []) when using
+  # custom-only node pools - the module otherwise attaches node_role_arn and
+  # EKS rejects the cluster.
+  create_auto_mode_iam_resources = true
   compute_config = {
-    enabled    = true
-    node_pools = []
+    enabled = true
   }
 
   # IRSA stays available for anything that prefers it; Pod Identity is the
