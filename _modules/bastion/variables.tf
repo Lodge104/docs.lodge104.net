@@ -1,5 +1,5 @@
 variable "project_name" {
-  description = "Project name prefix used by env stacks (for example net-lodge104-wp)."
+  description = "Project name prefix used by env stacks (for example net-lodge104-docs)."
   type        = string
 }
 

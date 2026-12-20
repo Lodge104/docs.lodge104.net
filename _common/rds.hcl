@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# rds – Aurora MySQL Serverless v2 cluster.
+# rds – Aurora PostgreSQL Serverless v2 cluster.
 #
 # Env-level knobs (<env>/env.hcl):
 #   rds_instances                 map of cluster instances
@@ -10,7 +10,7 @@
 #   rds_backup_retention_period   default: 30 in prod, 7 otherwise
 #
 # database_name / master_username live in _common/shared/rds.hcl so other
-# stacks (wordpress) can read them.
+# stacks (docs) can read them.
 #
 # Full Terragrunt fragment included by <env>/<region>/rds/terragrunt.hcl. Env
 # shims only carry real overrides in `inputs`.
@@ -86,10 +86,10 @@ inputs = merge(
   {
     name = local.ctx.name
 
-    engine         = "aurora-mysql"
-    engine_version = "8.0.mysql_aurora.3.10.3"
+    engine         = "aurora-postgresql"
+    engine_version = "17.9"
     engine_mode    = "provisioned" # Serverless v2 uses provisioned mode with db.serverless instances
-    port           = 3306
+    port           = 5432
     database_name  = local.shared.database_name
 
     # Credentials remain managed by AWS Secrets Manager, but rotation is
@@ -101,7 +101,7 @@ inputs = merge(
     preferred_backup_window      = "03:00-06:00"
     preferred_maintenance_window = "mon:00:00-mon:03:00"
 
-    enabled_cloudwatch_logs_exports = ["general", "error", "slowquery"]
+    enabled_cloudwatch_logs_exports = ["postgresql"]
 
     # Enhanced monitoring disabled -- its per-instance CloudWatch cost wasn't
     # justified by active use. Performance Insights (free tier: 7-day
@@ -132,7 +132,7 @@ inputs = merge(
 
     security_group_rules = {
       eks_ingress = {
-        description              = "MySQL from EKS nodes"
+        description              = "PostgreSQL from EKS nodes"
         source_security_group_id = dependency.eks.outputs.node_security_group_id
       }
     }

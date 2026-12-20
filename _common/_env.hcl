@@ -68,23 +68,23 @@ locals {
   # Env stacks must have an env.hcl; global stacks default to "global".
   env = local.is_global ? try(local.env_vars.env, "global") : local.env_vars.env
 
-  # Canonical resource name prefix, e.g. "net-lodge104-wp-dev".
+  # Canonical resource name prefix, e.g. "net-lodge104-docs-dev".
   name = "${local.project}-${local.env}"
 
   is_prod = try(local.env_vars.is_prod, local.env == "prod")
 
-  # Per-env delegated zone / hostname, e.g. "dev.wp.lodge104.net" (null in
+  # Per-env delegated zone / hostname, e.g. "dev.docs.lodge104.net" (null in
   # global/, where stacks are not tied to a single env).
-  env_domain = local.is_global ? null : "${local.env}.wp.${local.domain}"
+  env_domain = local.is_global ? null : "${local.env}.docs.${local.domain}"
 
-  # Whether this env also serves the apex domain (lodge104.net, www., store.,
-  # cdn.) in addition to its own env_domain. Set in <env>/env.hcl.
+  # Whether this env also serves docs.<domain> in addition to its own
+  # env_domain. Set in <env>/env.hcl (prod).
   serves_root_domain = try(local.env_vars.serves_root_domain, false)
 
-  # Extra CDN hostname in the apex zone for envs that don't serve the apex
-  # domain, e.g. "test.cdn.lodge104.net" (null for prod, which uses
-  # cdn.<domain>, and for global/). Used by cdn, acm, route53-cdn-alias.
-  env_cdn_domain = local.is_global || local.serves_root_domain ? null : "${local.env}.cdn.${local.domain}"
+  # Canonical public hostname for the wiki: docs.<domain> in the env that
+  # serves the docs root (prod), <env>.docs.<domain> elsewhere. Null in
+  # global/, where stacks are not tied to a single env.
+  docs_domain = local.is_global ? null : (local.serves_root_domain ? "docs.${local.domain}" : "${local.env}.docs.${local.domain}")
 
   # Public hosted zone of the apex domain (see project.hcl).
   parent_zone_id = local.project_vars.parent_zone_id

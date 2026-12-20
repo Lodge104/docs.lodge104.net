@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# efs – EFS file system (+ CSI StorageClass) for WordPress persistent volumes.
+# efs – EFS file system (+ CSI StorageClass) for Wiki.js persistent volumes.
 #
 # Full Terragrunt fragment included by <env>/<region>/efs/terragrunt.hcl. Env
 # shims only carry real overrides in `inputs`.

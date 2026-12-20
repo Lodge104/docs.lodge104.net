@@ -25,12 +25,11 @@ locals {
   # from env.hcl.
   eks_managed_node_group_defaults = {
     # Graviton (arm64) -- cheaper per-vCPU/GiB than x86 for the same
-    # workload; the WordPress image and EKS add-ons below all publish
+    # workload; the Wiki.js image and EKS add-ons below all publish
     # arm64 variants. See issue #32.
     ami_type                              = "AL2023_ARM_64_STANDARD"
     attach_cluster_primary_security_group = true
-    # WP Offload Media uses the worker instance profile via IMDSv2. A hop
-    # limit of 2 allows pod network namespaces to reach IMDS while keeping
+    # A hop limit of 2 lets pod network namespaces reach IMDS while keeping
     # token authentication required and instance metadata tags disabled.
     metadata_options = {
       http_endpoint               = "enabled"
@@ -55,26 +54,6 @@ dependency "vpc" {
     vpc_id         = "vpc-00000000000000000"
     public_subnets = ["subnet-00000000000000001", "subnet-00000000000000002", "subnet-00000000000000003"]
     intra_subnets  = ["subnet-00000000000000004", "subnet-00000000000000005", "subnet-00000000000000006"]
-  }
-  mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
-  mock_outputs_merge_strategy_with_state  = "shallow"
-}
-
-dependency "wordpress_s3_access" {
-  config_path = "../wordpress-s3-access"
-
-  mock_outputs = {
-    policy_arn = "arn:aws:iam::123456789012:policy/${local.ctx.name}-wordpress-s3-access"
-  }
-  mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
-  mock_outputs_merge_strategy_with_state  = "shallow"
-}
-
-dependency "wordpress_cloudfront_invalidation" {
-  config_path = "../wordpress-cloudfront-invalidation"
-
-  mock_outputs = {
-    policy_arn = "arn:aws:iam::123456789012:policy/${local.ctx.name}-wordpress-cloudfront-invalidation"
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
@@ -109,8 +88,8 @@ inputs = {
       before_compute = true
     }
     # Pinned: an addon update restarts the efs-csi-node pods, which kills the
-    # efs-proxy behind every live NFS mount and hangs the WordPress pods
-    # (503). After bumping this, restart the wordpress deployment/nodes.
+    # efs-proxy behind every live NFS mount and hangs the wiki pods
+    # (503). After bumping this, restart the docs deployment/nodes.
     aws-efs-csi-driver = {
       addon_version = "v3.5.4-eksbuild.1"
     }
@@ -144,10 +123,6 @@ inputs = {
         iam_role_additional_policies = merge(
           local.eks_managed_node_group_defaults.iam_role_additional_policies,
           try(group.iam_role_additional_policies, {}),
-          {
-            WordPressS3Access               = dependency.wordpress_s3_access.outputs.policy_arn
-            WordPressCloudFrontInvalidation = dependency.wordpress_cloudfront_invalidation.outputs.policy_arn
-          }
         )
       },
       # Cluster Autoscaler (enabled via eks-addons' enable_cluster_autoscaler)

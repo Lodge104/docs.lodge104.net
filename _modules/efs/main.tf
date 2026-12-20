@@ -193,7 +193,7 @@ resource "terraform_data" "efs_csi_controller_restart" {
         echo "Restarting efs-csi-controller to pick up Pod Identity credentials (attempt $attempt/$max_attempts)..."
         kubectl rollout restart deployment efs-csi-controller -n kube-system
         # Block until the new pods are actually Ready, otherwise downstream
-        # modules (e.g. wordpress) can start creating PVCs while the
+        # modules (e.g. docs) can start creating PVCs while the
         # controller is still mid-rollout and has no credentials yet,
         # causing "unbound immediate PersistentVolumeClaims" errors.
         kubectl rollout status deployment efs-csi-controller -n kube-system --timeout=180s

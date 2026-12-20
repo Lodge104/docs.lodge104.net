@@ -10,7 +10,7 @@ terraform {
 # The SES domain identity (and its DKIM/DMARC/SPF DNS records) for the
 # domain is assumed to already exist in this account -- this module only
 # provisions an IAM user scoped to send mail through it, plus the SMTP
-# credentials WordPress uses to authenticate.
+# credentials used to authenticate to SES SMTP.
 data "aws_caller_identity" "current" {}
 
 locals {
@@ -26,8 +26,8 @@ data "aws_iam_policy_document" "send_email" {
   statement {
     effect = "Allow"
     # SMTP authentication only ever exercises ses:SendRawEmail; SendEmail is
-    # intentionally omitted to keep this IAM user scoped to what WordPress's
-    # SMTP integration actually needs.
+    # intentionally omitted to keep this IAM user scoped to what an SMTP
+    # client actually needs.
     actions = ["ses:SendRawEmail"]
     resources = [
       local.identity_arn,
@@ -54,9 +54,9 @@ resource "aws_iam_access_key" "smtp" {
   user = aws_iam_user.smtp.name
 }
 
-# Persisted the same way RDS's master user password and the WordPress admin
-# password are -- an IAM access key's secret is only ever shown once, so
-# without this it only exists in Terraform state and the WordPress k8s Secret.
+# Persisted the same way the RDS master user password and Wiki.js admin
+# credentials are -- an IAM access key's secret is only ever shown once, so
+# without this it only exists in Terraform state.
 resource "aws_secretsmanager_secret" "smtp_credentials" {
   name                    = var.secret_name
   description             = "SES SMTP credentials for the ${var.name} IAM user."

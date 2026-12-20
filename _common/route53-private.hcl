@@ -1,10 +1,6 @@
 # -----------------------------------------------------------------------------
-# route53-private – private hosted zone <env>.wp.<domain> attached to the env
-# VPC, with in-VPC aliases for backing services (e.g. database.<env>.wp...).
-#
-# ElastiCache dependency and "cache" record removed -- WordPress now uses the
-# in-cluster Memcached sub-chart instead of the managed ElastiCache service.
-# See issue #32.
+# route53-private – private hosted zone <env>.docs.<domain> attached to the env
+# VPC, with in-VPC aliases for backing services (e.g. database.<env>.docs...).
 #
 # Full Terragrunt fragment included by <env>/<region>/route53-private/
 # terragrunt.hcl. Env shims only carry real overrides in `inputs`.

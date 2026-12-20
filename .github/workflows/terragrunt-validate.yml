@@ -53,13 +53,14 @@ jobs:
 
       # Renders every stack offline (dependency outputs not fetched). Catches
       # HCL/template errors in _common fragments without AWS access. Stacks
-      # whose locals call the AWS CLI (alb-security-group, wordpress) need
-      # credentials and are skipped here.
+      # whose locals call the AWS CLI (alb-security-group) need credentials
+      # and are skipped here. docs is skipped because its chart values are
+      # exercised separately by `helm template`.
       - name: Render stacks (offline)
         run: |
           mapfile -t stacks < <(
             find dev test prod global -name terragrunt.hcl -not -path '*/.terragrunt-cache/*' -printf '%h\n' |
-              grep -vE '/(alb-security-group|wordpress)$' | sort
+              grep -vE '/(alb-security-group|docs)$' | sort
           )
           scripts/render-snapshot.sh "${RUNNER_TEMP}/render" "${stacks[@]}"
 

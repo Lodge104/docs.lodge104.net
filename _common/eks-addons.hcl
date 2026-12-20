@@ -15,16 +15,15 @@ locals {
   defaults = {
     enable_aws_load_balancer_controller = true
 
-    # Required for the wordpress chart's HPA (autoscaling.enabled in
-    # _common/wordpress.hcl) to read cpu/memory utilization. Without this the
-    # HPA sits at <unknown>/target and never scales out, so wordpress is stuck
-    # at its static replicaCount even under memory pressure. See prod outage
-    # postmortem (2026-10-12).
+    # Required for the docs HPA (created by _common/docs.hcl) to read
+    # cpu/memory utilization. Without this the HPA sits at <unknown>/target
+    # and never scales out, so the wiki is stuck at its static replicaCount
+    # even under memory pressure. See prod outage postmortem (2026-10-12).
     enable_metrics_server = true
 
-    # The wordpress HPA can scale up to 10 replicas, but
-    # wordpress.podAntiAffinityPreset is "hard" (requiredDuringScheduling), so
-    # at most one wordpress pod can land per node. With a static node count
+    # The docs HPA can scale up to 10 replicas, but
+    # docs.pod_anti_affinity_preset is "hard" (requiredDuringScheduling), so
+    # at most one wiki pod can land per node. With a static node count
     # and nothing reacting to unschedulable pods, HPA scale-outs beyond the
     # node count just sit in FailedScheduling ("didn't match pod anti-affinity
     # rules") until HPA scales back down -- autoscaling never actually added
@@ -46,10 +45,10 @@ locals {
       values = [
         yamlencode({
           extraArgs = {
-            # The WordPress pods mount emptyDir volumes, which the default
-            # (true) treats as "local storage" and never evicts -- so nodes
-            # added for HPA scale-outs could never be removed again. The
-            # wordpress PDB (minAvailable 1) still bounds disruption.
+            # The Wiki.js pods mount emptyDir volumes (tmp/home/data), which
+            # the default (true) treats as "local storage" and never evicts --
+            # so nodes added for HPA scale-outs could never be removed again.
+            # The docs PDB (minAvailable 1) still bounds disruption.
             "skip-nodes-with-local-storage" = false
             # Remove a node once it has been under-utilised this long.
             "scale-down-unneeded-time" = "10m"
@@ -58,7 +57,7 @@ locals {
       ]
     }
 
-    # Lets workload pods (e.g. WordPress) read AWS Secrets Manager secrets
+    # Lets workload pods (e.g. Wiki.js) read AWS Secrets Manager secrets
     # directly via EKS Pod Identity, mounted/synced through a
     # SecretProviderClass instead of static Terraform-managed Secret snapshots.
     enable_secrets_store_csi_driver              = true
@@ -171,7 +170,7 @@ generate "helm_provider" {
 # module (it only wraps Helm-chart addons + a generic eks_addons map that doesn't thread
 # through pod_identity_association), so it's created directly here as a managed EKS addon.
 # Installed via EKS Pod Identity (the recommended method, supported since addon v3.1.0+)
-# so logs/metrics survive pod deletion -- this is what lets us read WordPress crash logs in
+# so logs/metrics survive pod deletion -- this is what lets us read Wiki.js crash logs in
 # CloudWatch Logs Insights after Helm's atomic rollback deletes a failed pod.
 generate "cloudwatch_observability_addon" {
   path      = "cloudwatch_observability_addon.tf"

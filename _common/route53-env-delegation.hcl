@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
-# route53-env-delegation – NS + DS delegation records in wp.<domain> for each
-# env zone (<env>.wp.<domain>, managed by global/route53-<env>).
+# route53-env-delegation – NS + DS delegation records in docs.<domain> for
+# each env zone (<env>.docs.<domain>, managed by global/route53-<env>).
 #
 # Dependencies can't be generated in a loop, so there's one static
 # dependency block per env; the records map is built with a `for` expression
@@ -21,6 +21,14 @@ locals {
 
 terraform {
   source = "tfr:///terraform-aws-modules/route53/aws?version=6.5.0"
+}
+
+# Ordering only: the docs.<domain> zone must exist before its delegation
+# records are written. Without this, a fresh `run --all` could race the
+# global/route53-docs zone creation.
+dependency "docs_zone" {
+  config_path  = "${get_repo_root()}/global/route53-docs"
+  skip_outputs = true
 }
 
 dependency "prod_zone" {
@@ -71,7 +79,7 @@ dependency "test_zone" {
 inputs = merge(
   local.shared,
   {
-    name = "wp.${local.ctx.domain}"
+    name = "docs.${local.ctx.domain}"
     records = merge([
       for env, zone in {
         prod = dependency.prod_zone.outputs

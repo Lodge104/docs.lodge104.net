@@ -30,6 +30,3 @@ override.tf.json
 *.swp
 *.swo
 
-# ── image-optimizer Lambda build output ──────────────────────────────────────────
-_modules/image-optimizer/build/
-_modules/image-optimizer/build.zip

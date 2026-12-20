@@ -4,7 +4,7 @@ variable "release_name" {
 }
 
 variable "repository" {
-  description = "Helm chart OCI repository URL (e.g. oci://registry-1.docker.io/bitnamicharts)."
+  description = "Helm chart OCI repository URL (e.g. oci://ghcr.io/requarks/charts)."
   type        = string
 }
 
@@ -74,7 +74,7 @@ variable "rds_secret_name" {
 variable "rds_secret_key" {
   description = "Key within the created Kubernetes Secret's data map that holds the password."
   type        = string
-  default     = "mariadb-password"
+  default     = "password"
 }
 
 variable "use_secrets_store_csi_driver" {
@@ -95,61 +95,82 @@ variable "pod_identity_service_account" {
   default     = null
 }
 
-variable "wordpress_s3_access_policy_arn" {
-  description = "ARN of the environment's WordPress S3 access policy to attach to the Pod Identity role."
-  type        = string
-  default     = null
-}
-
-variable "create_wordpress_admin_credentials" {
-  description = "Generate an initial WordPress admin user (random username and password), store the credentials in an AWS Secrets Manager secret, and sync the password into a Kubernetes Secret referenced via the chart's `existingSecret` value."
+variable "create_wiki_admin_credentials" {
+  description = "Generate an initial Wiki.js admin password, store it with the admin email in an AWS Secrets Manager secret, and sync the password into a Kubernetes Secret referenced via the chart's `admin.existingSecret` value. The email is passed through `wiki_admin_email`."
   type        = bool
   default     = false
 }
 
-variable "wordpress_admin_secret_name" {
-  description = "Name for the AWS Secrets Manager secret and matching Kubernetes Secret holding the initial WordPress admin credentials. Must be a valid Kubernetes DNS subdomain because it is used unchanged for both resources. Required when `create_wordpress_admin_credentials` is true."
+variable "wiki_admin_secret_name" {
+  description = "Name for the AWS Secrets Manager secret and matching Kubernetes Secret holding the initial Wiki.js admin credentials. Must be a valid Kubernetes DNS subdomain because it is used unchanged for both resources. Required when `create_wiki_admin_credentials` is true."
   type        = string
   default     = null
 
   validation {
-    condition     = !var.create_wordpress_admin_credentials || try(trimspace(var.wordpress_admin_secret_name) != "", false)
-    error_message = "When create_wordpress_admin_credentials is true, wordpress_admin_secret_name must be a non-empty string."
+    condition     = !var.create_wiki_admin_credentials || try(trimspace(var.wiki_admin_secret_name) != "", false)
+    error_message = "When create_wiki_admin_credentials is true, wiki_admin_secret_name must be a non-empty string."
   }
 
   validation {
-    condition = !var.create_wordpress_admin_credentials || try(
-      length(var.wordpress_admin_secret_name) <= 253 && can(regex("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", var.wordpress_admin_secret_name)),
+    condition = !var.create_wiki_admin_credentials || try(
+      length(var.wiki_admin_secret_name) <= 253 && can(regex("^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", var.wiki_admin_secret_name)),
       false
     )
-    error_message = "When create_wordpress_admin_credentials is true, wordpress_admin_secret_name must be a valid Kubernetes DNS subdomain (lowercase alphanumeric, '-', or '.', start/end alphanumeric, max 253 chars)."
+    error_message = "When create_wiki_admin_credentials is true, wiki_admin_secret_name must be a valid Kubernetes DNS subdomain (lowercase alphanumeric, '-', or '.', start/end alphanumeric, max 253 chars)."
   }
 }
 
-variable "wordpress_admin_username_prefix" {
-  description = "Prefix used when generating the random initial WordPress admin username (a random alphanumeric suffix is appended)."
+variable "wiki_admin_email" {
+  description = "Email address for the initial Wiki.js root administrator account (created on first boot against an empty database)."
   type        = string
-  default     = "admin"
+  default     = "admin@example.com"
 }
 
-variable "wordpress_admin_password_length" {
-  description = "Length of the randomly generated initial WordPress admin password."
+variable "wiki_admin_password_length" {
+  description = "Length of the randomly generated initial Wiki.js admin password."
   type        = number
   default     = 24
 }
 
-variable "wordpress_admin_secret_recovery_window_in_days" {
-  description = "Number of days AWS Secrets Manager waits before permanently deleting the WordPress admin credentials secret after destruction. Set to 0 to delete immediately (useful for ephemeral/dev environments)."
+variable "wiki_admin_secret_recovery_window_in_days" {
+  description = "Number of days AWS Secrets Manager waits before permanently deleting the Wiki.js admin credentials secret after destruction. Set to 0 to delete immediately (useful for ephemeral/dev environments)."
   type        = number
   default     = 0
 
   validation {
-    condition = var.wordpress_admin_secret_recovery_window_in_days == 0 || (
-      var.wordpress_admin_secret_recovery_window_in_days >= 7 &&
-      var.wordpress_admin_secret_recovery_window_in_days <= 30
-    )
-    error_message = "wordpress_admin_secret_recovery_window_in_days must be 0 or an integer from 7 through 30."
+    condition     = var.wiki_admin_secret_recovery_window_in_days == 0 || (var.wiki_admin_secret_recovery_window_in_days >= 7 && var.wiki_admin_secret_recovery_window_in_days <= 30)
+    error_message = "wiki_admin_secret_recovery_window_in_days must be 0 or an integer from 7 through 30."
   }
+}
+
+variable "hpa_enabled" {
+  description = "Create a HorizontalPodAutoscaler for the release's Deployment (the Wiki.js chart has no built-in HPA)."
+  type        = bool
+  default     = false
+}
+
+variable "hpa_min_replicas" {
+  description = "Minimum replicas for the HPA."
+  type        = number
+  default     = 1
+}
+
+variable "hpa_max_replicas" {
+  description = "Maximum replicas for the HPA."
+  type        = number
+  default     = 2
+}
+
+variable "hpa_target_cpu" {
+  description = "Target average CPU utilization (%) for the HPA."
+  type        = number
+  default     = 60
+}
+
+variable "hpa_target_memory" {
+  description = "Target average memory utilization (%) for the HPA."
+  type        = number
+  default     = 75
 }
 
 variable "expose_ingress_hostname" {

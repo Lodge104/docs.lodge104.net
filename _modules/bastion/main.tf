@@ -232,20 +232,6 @@ data "aws_iam_policy_document" "bastion_access" {
   }
 
   statement {
-    sid    = "AllowSsmCommandCloudWatchLogs"
-    effect = "Allow"
-    actions = [
-      "logs:CreateLogStream",
-      "logs:DescribeLogStreams",
-      "logs:PutLogEvents",
-    ]
-    resources = [
-      "arn:aws:logs:${var.region}:*:log-group:/${var.project_name}/env-promotion/ssm-command",
-      "arn:aws:logs:${var.region}:*:log-group:/${var.project_name}/env-promotion/ssm-command:*",
-    ]
-  }
-
-  statement {
     sid    = "AllowReadProjectSecrets"
     effect = "Allow"
     actions = [
@@ -274,11 +260,10 @@ data "aws_iam_policy_document" "bastion_access" {
     resources = ["*"]
   }
 
-  # Cross-environment promotion (see _modules/env-promotion) resolves each
-  # environment's actual EFS access-point root directory before syncing,
+  # Resolve each environment's actual EFS access-point root directory
   # instead of assuming the filesystem root -- the per-install access point
-  # (created by the efs-ap StorageClass provisioning mode, see
-  # _modules/efs) is what the WordPress pod's PVC actually mounts.
+  # (created by the efs-ap StorageClass provisioning mode, see _modules/efs)
+  # is what the wiki pod's PVC actually mounts.
   statement {
     sid    = "AllowDescribeEfsAccessPoints"
     effect = "Allow"
@@ -287,87 +272,6 @@ data "aws_iam_policy_document" "bastion_access" {
       "elasticfilesystem:DescribeAccessPoints",
     ]
     resources = ["*"]
-  }
-
-  # Cross-environment promotion (see _modules/env-promotion) runs mysqldump
-  # against one environment's Aurora cluster and restores into another's,
-  # so the bastion needs to resolve each cluster's endpoint and read its
-  # RDS-managed master user password.
-  statement {
-    sid    = "AllowDescribeRdsClusters"
-    effect = "Allow"
-    actions = [
-      "rds:DescribeDBClusters",
-    ]
-    resources = ["*"]
-  }
-
-  # Cross-environment promotion also runs "aws eks update-kubeconfig" +
-  # kubectl exec against the target environment's cluster (to run
-  # wp search-replace inside a WordPress pod after the database restore).
-  # The Kubernetes-side authorization is granted per-target-cluster via
-  # aws_eks_access_entry/aws_eks_access_policy_association in
-  # _modules/env-promotion -- this statement only covers the IAM-side call
-  # needed to resolve the cluster endpoint/CA.
-  statement {
-    sid    = "AllowDescribeEksClusters"
-    effect = "Allow"
-    actions = [
-      "eks:DescribeCluster",
-    ]
-    resources = [
-      "arn:aws:eks:${var.region}:*:cluster/${var.project_name}-*",
-    ]
-  }
-
-  # RDS-managed master user secrets (manage_master_user_password = true) are
-  # created with an AWS-controlled name of the form "rds!cluster-<id>" --
-  # not prefixed by project_name -- so they need their own statement
-  # separate from AllowReadProjectSecrets below.
-  statement {
-    sid    = "AllowReadRdsManagedSecrets"
-    effect = "Allow"
-    actions = [
-      "secretsmanager:DescribeSecret",
-      "secretsmanager:GetSecretValue",
-    ]
-    resources = [
-      "arn:aws:secretsmanager:${var.region}:*:secret:rds!cluster-*",
-    ]
-  }
-
-  # Cross-environment promotion syncs each environment's WP Offload Media
-  # CDN bucket ("<project>-<env>-cdn") into another environment's bucket.
-  statement {
-    sid    = "AllowCdnBucketAccess"
-    effect = "Allow"
-    actions = [
-      "s3:ListBucket",
-    ]
-    resources = [
-      "arn:aws:s3:::${var.project_name}-*-cdn",
-    ]
-  }
-
-  statement {
-    sid    = "AllowCdnBucketObjects"
-    effect = "Allow"
-    actions = [
-      "s3:GetObject",
-      "s3:PutObject",
-      "s3:DeleteObject",
-      "s3:AbortMultipartUpload",
-      "s3:ListMultipartUploadParts",
-      # aws s3 sync reads+writes object tags by default (WP Offload Media
-      # tags uploads); without these the sync aborts partway through with
-      # AccessDenied on GetObjectTagging the first time it hits a tagged
-      # object.
-      "s3:GetObjectTagging",
-      "s3:PutObjectTagging",
-    ]
-    resources = [
-      "arn:aws:s3:::${var.project_name}-*-cdn/*",
-    ]
   }
 
   statement {
@@ -485,7 +389,7 @@ resource "aws_instance" "bastion" {
     # which races with this script's dnf transaction and can corrupt the cache.
     for i in $(seq 1 10); do
       dnf clean packages
-      if dnf install -y amazon-efs-utils nfs-utils mariadb1011 rsync jq unzip python3-botocore util-linux; then
+      if dnf install -y amazon-efs-utils nfs-utils postgresql17 rsync jq unzip python3-botocore util-linux; then
         break
       fi
       if [ "$i" -eq 10 ]; then
@@ -498,7 +402,7 @@ resource "aws_instance" "bastion" {
 
     # kubectl isn't packaged in the AL2023 dnf repos -- install the arm64
     # build matching the configured EKS version and verify its published
-    # checksum before use by cross-environment promotion.
+    # checksum before use.
     if [ ! -x /usr/local/bin/kubectl ]; then
       KUBECTL_VERSION="v${var.kubernetes_version}.0"
       KUBECTL_TMP=$(mktemp)

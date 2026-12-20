@@ -1,12 +1,13 @@
-# wp.lodge104.net
+# docs.lodge104.net
 
-Infrastructure as code for the **Lodge 104 WordPress multisite**
-([lodge104.net](https://lodge104.net)) on AWS, managed with
+Infrastructure as code for the **Lodge 104 documentation wiki**
+([docs.lodge104.net](https://docs.lodge104.net)) on AWS, managed with
 [Terragrunt](https://terragrunt.gruntwork.io/) and Terraform.
 
-Each environment is a full, isolated stack: WordPress (Bitnami Helm chart) on
-EKS, Aurora MySQL Serverless v2, EFS, an S3 + CloudFront media CDN and a
-WAF-protected CloudFront distribution in front of everything.
+Each environment is a full, isolated stack: [Wiki.js](https://js.wiki/) 3.x
+(official `requarks/charts/wiki` Helm chart) on EKS, Aurora PostgreSQL
+Serverless v2, EFS and a WAF-protected CloudFront distribution in front of
+the ALB.
 
 ## Architecture
 
@@ -14,53 +15,42 @@ WAF-protected CloudFront distribution in front of everything.
 flowchart LR
     user([Visitor]) --> r53[Route 53]
     r53 --> cf[CloudFront + WAF]
-    r53 --> cdn[CloudFront media CDN]
-    cdn --> s3[(S3 uploads bucket)]
     cf -->|HTTPS origin| alb[ALB<br/>CloudFront-only SG]
     subgraph vpc [VPC]
-        alb --> wp[WordPress pods<br/>EKS · Graviton]
-        wp --> rds[(Aurora MySQL<br/>Serverless v2)]
-        wp --> efs[(EFS)]
-        wp --> mc[Memcached]
+        alb --> wiki[Wiki.js pods<br/>EKS · Graviton]
+        wiki --> rds[(Aurora PostgreSQL<br/>Serverless v2)]
+        wiki --> efs[(EFS, optional)]
     end
-    wp -. WP Offload Media .-> s3
-    s3 -. ObjectCreated .-> opt[image-optimizer<br/>Lambda]
-    opt -. rewrites smaller image .-> s3
-    wp -. SMTP .-> ses[SES]
-    s3 -. prod only .-> arch[(Deep Archive replica<br/>us-west-2)]
+    wiki -. SMTP .-> ses[SES]
 ```
 
-- **Edge:** CloudFront terminates TLS (ACM), applies the WAF and tuned
-  WordPress/WooCommerce cache behaviours, and serves branded 502/503/403
-  pages. The ALB only accepts traffic from CloudFront's origin-facing IP
-  ranges.
+- **Edge:** CloudFront terminates TLS (ACM), applies the WAF and the
+  Wiki.js cache behaviours, and serves branded 502/503/403 pages. The ALB only
+  accepts traffic from CloudFront's origin-facing IP ranges.
 - **Compute:** EKS managed node groups on Graviton (arm64). Add-ons: AWS Load
   Balancer Controller, metrics-server, Secrets Store CSI driver, EFS CSI
-  driver and CloudWatch Observability. WordPress scales with an HPA, and the
+  driver and CloudWatch Observability. Wiki.js scales with an HPA, and the
   Cluster Autoscaler adds nodes when HPA scale-outs can't be scheduled (pod
-  anti-affinity allows one WordPress pod per node) and removes them again.
-- **Data:** Aurora MySQL Serverless v2 with credentials in Secrets Manager,
-  mounted into pods through the CSI driver. `wp-content` lives on EFS; media
-  is offloaded to S3 and served from the CDN. An `image-optimizer` Lambda
-  recompresses every image uploaded to the CDN bucket (WP Smush can't reach
-  files in S3).
+  anti-affinity allows one wiki pod per node) and removes them again.
+- **Data:** Aurora PostgreSQL Serverless v2 with credentials in Secrets
+  Manager, mounted into pods through the CSI driver. Wiki.js stores all
+  content in the database; the optional EFS volume is only needed for a
+  Local Disk storage target or a Git storage target without a remote.
 - **Observability:** Amazon Managed Prometheus (managed scraper), CloudWatch
   Container Insights, WAF logs and CloudFront access logs (prod).
-- **Access:** an SSM-only bastion (no SSH) plus an `env-promotion` Lambda
-  that copies data down the env chain (`prod → test → dev`).
+- **Access:** an SSM-only bastion (no SSH).
 
 ## Environments
 
 | Env | Hostname | Notes |
 |---|---|---|
-| `prod` | `lodge104.net` (+ `www`, `store`, `cdn`) and `prod.wp.lodge104.net` | On-demand + spot nodes, HPA up to 10, deletion protection, 30-day backups, CDN archive replication |
-| `test` | `test.wp.lodge104.net` | Production-like, smaller |
-| `dev` | `dev.wp.lodge104.net` | Spot nodes, no HPA/PDB, cheapest settings |
+| `prod` | `docs.lodge104.net` (also `prod.docs.lodge104.net`) | On-demand + spot nodes, HPA up to 6, deletion protection, 30-day backups |
+| `test` | `test.docs.lodge104.net` | Production-like, smaller |
+| `dev` | `dev.docs.lodge104.net` | Spot nodes, no HPA/PDB, cheapest settings |
 
 All envs run in `us-east-1`. DNS is delegated as
-`lodge104.net → wp.lodge104.net → <env>.wp.lodge104.net`. Account-wide pieces
-(DNS zones, the bastion, env promotion, the apex-domain cutover) live in
-`global/`.
+`lodge104.net → docs.lodge104.net → <env>.docs.lodge104.net`. Account-wide
+pieces (DNS zones and the bastion) live in `global/`.
 
 ## Repository layout
 
@@ -70,9 +60,9 @@ project.hcl           Project constants (name, domain, parent zone)
 _common/              ALL stack logic: one <stack>.hcl fragment per stack
   _env.hcl            Resolves env/region/project context for any stack
   shared/             Values other stacks need (k8s version, DB name, chart)
-  wordpress/          Helm values (base.yaml + per-env templates)
+  docs/               Wiki.js Helm values (base.yaml + per-env templates)
   README.md           Detailed guide: "to change X, edit Y", env knobs, gotchas
-_modules/             Local Terraform modules (bastion, cloudfront, efs, helm-release, ...)
+_modules/             Local Terraform modules (bastion, efs, helm-release, ...)
 dev/ test/ prod/
   env.hcl             Env-level knobs (sizing, flags) – only what differs
   us-east-1/
@@ -118,7 +108,7 @@ Code) has everything installed. To work locally you need:
 
 ```bash
 aws sso login                              # or export credentials
-cd test/us-east-1/wordpress
+cd test/us-east-1/docs
 terragrunt plan
 terragrunt apply
 ```
@@ -130,7 +120,7 @@ cd test
 terragrunt run --all plan
 ```
 
-State lives in `s3://net-lodge104-wp-terraform-state/<stack path>/terraform.tfstate`
+State lives in `s3://net-lodge104-docs-terraform-state/<stack path>/terraform.tfstate`
 with S3-native locking. For read-only checks use `terragrunt plan -lock=false`.
 
 > **Promote changes `dev → test → prod`.** A change in `_common/` affects
@@ -139,21 +129,29 @@ with S3-native locking. For read-only checks use `terragrunt plan -lock=false`.
 ### Connect to a cluster
 
 ```bash
-aws eks update-kubeconfig --name net-lodge104-wp-<env> --region us-east-1 --alias <env>
-kubectl --context <env> -n wordpress get pods
+aws eks update-kubeconfig --name net-lodge104-docs-<env> --region us-east-1 --alias <env>
+kubectl --context <env> -n wiki get pods
 ```
+
+### First login
+
+The Wiki.js admin email/password are generated at apply time and stored in
+Secrets Manager (`net-lodge104-docs-<env>-wiki-admin-credentials`). Unless
+`admin_email` is set in `env.hcl`, the email is `support@lodge104.net`.
+
+After the first login, enable **Administration → Security → Trust Proxy** so
+the wiki records the visitor's address (CloudFront/ALB are proxy hops).
 
 ## Common tasks
 
 | Task | How |
 |---|---|
-| Resize an environment (nodes, DB ACUs, WordPress replicas) | Edit `<env>/env.hcl` |
+| Resize an environment (nodes, DB ACUs, Wiki.js replicas) | Edit `<env>/env.hcl` |
 | Change a setting for all environments | Edit `_common/<stack>.hcl` |
 | Bump a module or chart version | `terraform { source }` in `_common/<stack>.hcl`, or `_common/shared/*.hcl` |
 | Add a new stack | `scripts/new-stack.sh <stack> <module-source> [dev test prod \| global]` |
 | Prove a refactor is a no-op | `scripts/render-snapshot.sh /tmp/before` → change → `scripts/render-snapshot.sh /tmp/after` → `diff -r` |
-| Copy prod data into test | Invoke the `env-promotion` Lambda – see [`_modules/env-promotion`](_modules/env-promotion/README.md) |
-| Shrink existing images in a CDN bucket | `scripts/backfill-image-optimizer.sh <env>` (then invalidate the CDN) – see [`_modules/image-optimizer`](_modules/image-optimizer/README.md) |
+| Reset a Wiki.js admin password | `kubectl exec -it deploy/wiki -n wiki -- backend/cli.ts reset-password` |
 
 ## Quality checks
 
@@ -162,6 +160,7 @@ kubectl --context <env> -n wordpress get pods
 | HCL formatting | `terragrunt hcl fmt --check` | CI, pre-commit |
 | Thin-shim lint | `scripts/lint-shims.sh` | CI, pre-commit |
 | Offline render of all stacks | `scripts/render-snapshot.sh <dir>` | CI |
+| Wiki.js chart values | `helm template` over the rendered `inputs.values` | manual |
 | `_env.hcl` resolution | `scripts/verify-env-helper.sh` | manual |
 | Terraform fmt / module docs | `terraform fmt`, `terraform-docs` | pre-commit |
 | Security scan | tfsec | CI (`prod`) |
@@ -176,8 +175,7 @@ pre-commit run --all-files
 
 - [`_common/README.md`](_common/README.md) – configuration guide, env knobs,
   Terragrunt gotchas
-- [`_modules/`](_modules) – module READMEs (env-promotion, image-optimizer,
-  helm-release, efs, s3-replication, ses-smtp-user)
+- [`_modules/`](_modules) – module READMEs (helm-release, efs, ses-smtp-user)
 
 ## License
 

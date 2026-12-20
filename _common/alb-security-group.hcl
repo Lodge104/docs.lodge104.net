@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# alb-security-group – restricts the WordPress ALB listener to CloudFront's
+# alb-security-group – restricts the Wiki.js ALB listener to CloudFront's
 # origin-facing IP ranges so the origin can't be reached directly, bypassing
 # CloudFront/any WAF in front of it.
 #
@@ -38,7 +38,7 @@ dependency "vpc" {
 
 inputs = {
   name        = "${local.ctx.name}-alb-cloudfront-only"
-  description = "WordPress ALB ingress restricted to CloudFront origin-facing IP ranges"
+  description = "Wiki.js ALB ingress restricted to CloudFront origin-facing IP ranges"
   vpc_id      = dependency.vpc.outputs.vpc_id
 
   ingress_rules = {

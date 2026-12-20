@@ -4,8 +4,7 @@ locals {
   # CloudFront ALB origin read timeout (seconds); default 60.
   cloudfront_origin_read_timeout = 180
 
-  # Serves the apex domain (lodge104.net, www., store., cdn.) in addition to
-  # prod.wp.lodge104.net. Drives ACM SANs/validation zone and CDN aliases.
+  # Serves docs.<domain> as the canonical hostname.
   serves_root_domain = true
 
   # CloudFront standard access logs -> prod/us-east-1/cloudfront-logs.
@@ -20,7 +19,7 @@ locals {
       max_size     = 10
       desired_size = 2
       # Graviton -- cheaper per-vCPU/GiB than the previous m5.xlarge (x86)
-      # for the same WordPress pod resource requests. See issue #32.
+      # for the same docs pod resource requests. See issue #32.
       instance_types = ["m7g.large", "m6g.large"]
       capacity_type  = "ON_DEMAND"
     }
@@ -48,12 +47,10 @@ locals {
   }
 
   # Data-protection settings (RDS deletion protection, final snapshot,
-  # 30-day backups, CDN bucket force_destroy=false) default from is_prod in
-  # _common/rds.hcl and _common/cdn.hcl -- set rds_* / cdn_* here only to
-  # deviate from them.
+  # 30-day backups) default from is_prod in _common/rds.hcl -- set rds_*
+  # here only to deviate from them.
 
-  wordpress = {
-    blog_name                = "Lodge104"
+  docs = {
     replica_count            = 2
     resources_preset         = "large"
     persistence_size         = "20Gi"

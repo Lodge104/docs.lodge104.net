@@ -55,7 +55,7 @@ for env_dir in */env.hcl; do
     region="$(sed -n 's/^ *aws_region *= *"\(.*\)".*/\1/p' "$region_file")"
     is_prod=false
     [[ "$env" == "prod" ]] && is_prod=true
-    cases+=("${region_dir}/${probe}|${env}|${region}|${is_prod}|${env}.wp.${domain}")
+    cases+=("${region_dir}/${probe}|${env}|${region}|${is_prod}|${env}.docs.${domain}")
   done
 done
 global_region="$(sed -n 's/^ *aws_region *= *"\(.*\)".*/\1/p' global/region.hcl)"

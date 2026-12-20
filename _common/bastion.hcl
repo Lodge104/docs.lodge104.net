@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
 # bastion – single SSM-only Graviton host for operational access (EFS/S3
-# transfers, wp-cli via env-promotion), placed in the "home" env VPC.
+# transfers, kubectl/psql), placed in the "home" env VPC.
 #
 # Full Terragrunt fragment included by global/bastion/terragrunt.hcl.
 # -----------------------------------------------------------------------------

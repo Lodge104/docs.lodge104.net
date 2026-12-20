@@ -33,12 +33,10 @@ resource "aws_prometheus_workspace" "this" {
 # Scrape target discovery is annotation-based (the long-standing Prometheus
 # community convention): any Service with `prometheus.io/scrape: "true"` is
 # scraped on the port named/numbered by `prometheus.io/port` (optionally
-# overriding the path via `prometheus.io/path`, default "/metrics"). The
-# Bitnami WordPress chart's `metrics.enabled: true` (see
-# _common/wordpress.hcl) already sets these annotations on its
-# apache-exporter Service, so no extra chart configuration is needed to be
-# picked up here -- and any future service using the same convention is
-# picked up automatically too.
+# overriding the path via `prometheus.io/path`, default "/metrics"). Add
+# those annotations to the Wiki.js Service (and enable the metrics endpoint
+# under Administration -> System -> Metrics) to scrape it; any other service
+# using the same convention is picked up automatically too.
 # ---------------------------------------------------------------------------
 resource "aws_prometheus_scraper" "this" {
   alias = var.workspace_alias

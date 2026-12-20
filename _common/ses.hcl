@@ -1,5 +1,7 @@
 # -----------------------------------------------------------------------------
-# ses – IAM SMTP credentials for sending through SES.
+# ses – IAM SMTP credentials for sending through SES. Credentials are
+# stored in Secrets Manager; configure Wiki.js mail (Admin → Mail) with them
+# when outbound email is needed.
 #
 # The SES domain identity (and its DKIM/SPF/DMARC DNS records) for the
 # project's domain is assumed to already exist and be verified in this

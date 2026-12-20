@@ -1,7 +1,7 @@
 {
     "languageModelChatProvider.bedrock.authMethod": "profile",
     "chat.mcp.serverSampling": {
-        "wp.lodge104.net/.vscode/mcp.json: io.github.github/github-mcp-server": {
+        "docs.lodge104.net/.vscode/mcp.json: io.github.github/github-mcp-server": {
             "allowedModels": [
                 "copilot/auto",
                 "agent-host-copilotcli:auto",
@@ -77,7 +77,7 @@
                 "agent-host-codex:@provider=vscode-proxy:gpt-6-luna"
             ]
         },
-        "wp.lodge104.net/.vscode/mcp.json: io.github.hashicorp/terraform-mcp-server": {
+        "docs.lodge104.net/.vscode/mcp.json: io.github.hashicorp/terraform-mcp-server": {
             "allowedModels": [
                 "copilot/auto",
                 "agent-host-copilotcli:auto",
@@ -153,7 +153,7 @@
                 "agent-host-codex:@provider=vscode-proxy:gpt-6-luna"
             ]
         },
-        "wp.lodge104.net/.vscode/mcp.json: aws-mcp": {
+        "docs.lodge104.net/.vscode/mcp.json: aws-mcp": {
             "allowedModels": [
                 "copilot/auto",
                 "agent-host-copilotcli:auto",
@@ -232,7 +232,7 @@
     },
     "chat.agent.maxRequests": 100,
     "chat.checkpoints.showFileChanges": true,
-    "chat.planAgent.defaultModel": "Claude Sonnet 5 (bedrock)",
+    "chat.planAgent.defaultModel": "Claude Opus 5.5 (customendpoint)",
     "chat.editing.explainChanges.enabled": true,
     "chat.restoreLastPanelSession": true,
     "chat.viewProgressBadge.enabled": true,
@@ -240,7 +240,7 @@
     "chat.includeReferencedInstructions": true,
     "chat.experimental.useSkillAdherencePrompt": true,
     "chat.useNestedAgentsMdFiles": true,
-    "inlineChat.defaultModel": "Claude Haiku 4.5 (bedrock)",
+    "inlineChat.defaultModel": "Claude Haiku 5.5 (customendpoint)",
     "github.copilot.chat.responsesApi.promptCacheBreakpoint.enabled": true,
     "github.copilot.chat.claudeSonnet5Prompt.enabled": true,
     "github.copilot.chat.claudeDefaultReasoningEffort": "medium",
@@ -254,4 +254,5 @@
     "github.copilot.chat.anthropic.promptCaching.extendedTtlMessages": true,
     "github.copilot.chat.anthropic.contextEditing.mode": "clear-tooluse",
     "languageModelChatProvider.bedrock.profile": "default",
+    "chat.utilitySmallModel": "customendpoint/amazon.ergo-1.0",
 }
