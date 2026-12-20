@@ -36,8 +36,9 @@ flowchart LR
 - **Egress:** private subnets with **no NAT**. Nodes and controllers reach
   AWS services through VPC endpoints; container images come from a private
   ECR mirror of the Wiki.js image.
-- **Observability:** Amazon Managed Prometheus (managed scraper), CloudWatch
-  Container Insights, WAF logs and CloudFront access logs (prod).
+- **Observability:** CloudWatch Omni (OTLP via a CloudWatch Agent
+  collector, Wiki.js instrumented with ADOT), WAF logs and CloudFront access
+  logs (prod).
 
 ## Environments
 
