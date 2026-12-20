@@ -5,6 +5,9 @@ metadata:
   name: {{ .Values.ingressClassName }}
 spec:
   scheme: internet-facing
+  # Pods have IPv6 addresses, so the ALB needs a dualstack address type to
+  # register them as targets.
+  ipAddressType: dualstack
   targetType: ip
   certificateARNs:
     - {{ .Values.acmCertificateArn }}

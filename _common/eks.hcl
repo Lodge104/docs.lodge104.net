@@ -10,7 +10,10 @@
 #
 # Nodes run in private subnets with no NAT; all AWS API traffic (image pulls,
 # EKS Auth/STS, Secrets Manager, logs, controllers) goes through the VPC
-# endpoints in _common/vpc-endpoints.hcl.
+# endpoints in _common/vpc-endpoints.hcl. The cluster is IPv6 so pods can
+# reach IPv6-enabled internet hosts (e.g. an OIDC provider) through the VPC's
+# egress-only internet gateway; pod-to-IPv4 traffic (VPC endpoints, Aurora) is
+# translated to the node's IPv4 address by the VPC CNI.
 #
 # kubernetes_version lives in _common/shared/eks.hcl.
 #
@@ -42,6 +45,9 @@ dependency "vpc" {
 inputs = {
   name               = local.ctx.name
   kubernetes_version = local.shared.kubernetes_version
+
+  # Immutable: changing this forces a new cluster.
+  ip_family = "ipv6"
 
   endpoint_public_access  = true
   endpoint_private_access = true

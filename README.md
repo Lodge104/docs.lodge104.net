@@ -33,7 +33,7 @@ flowchart LR
 - **Data:** Aurora PostgreSQL Serverless v2 with credentials in Secrets
   Manager, mounted into pods through the Secrets Store CSI driver. Wiki.js
   stores all content in the database.
-- **Egress:** private subnets with **no NAT**. Nodes and controllers reach
+- **Egress:** private subnets with **no NAT**. The EKS cluster is **IPv6**; pods reach IPv6-enabled internet hosts (e.g. the OIDC provider) via an egress-only internet gateway, IPv4-only hosts are unreachable. Nodes and controllers reach
   AWS services through VPC endpoints; container images come from a private
   ECR mirror of the Wiki.js image.
 - **Observability:** CloudWatch Omni (OTLP via a CloudWatch Agent

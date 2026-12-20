@@ -1,7 +1,8 @@
 {{- include "wiki.validate" . }}
 {{- $config := deepCopy .Values.config }}
 {{- $_ := set $config "port" 3000 }}
-{{- $_ := set $config "bindIP" "0.0.0.0" }}
+{{- /* "::" accepts IPv6 and IPv4 connections; pods on an IPv6 cluster have no IPv4 address. */}}
+{{- $_ := set $config "bindIP" "::" }}
 {{- $_ := set $config "dataPath" "/wiki/data" }}
 {{- $ssl := .Values.externalDatabase.ssl }}
 apiVersion: v1
