@@ -30,7 +30,7 @@ locals {
 
   # Prod serves docs.<domain> directly; other envs use
   # <env>.docs.<domain>. There is no separate prod.<env-domain> alias.
-  aliases = [local.ctx.env_domain]
+  aliases = concat([local.ctx.env_domain], local.ctx.extra_domains)
 
   # Shared https-only custom origin settings (ALB + error-page origins).
   https_origin = {

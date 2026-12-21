@@ -8,6 +8,20 @@ locals {
 
   cloudfront_access_logs = true
 
+  # Chapter sites: separate Wiki.js sites (hostname-routed) in the apex zone.
+  extra_domains = [
+    "eluwak.lodge104.net",
+    "ilaumachque.lodge104.net",
+    "kiowa.lodge104.net",
+    "lauchsoheen.lodge104.net",
+    "mimahuk.lodge104.net",
+    "netami.lodge104.net",
+    "netopalis.lodge104.net",
+    "neusiok.lodge104.net",
+    "saponi.lodge104.net",
+    "temakwe.lodge104.net",
+  ]
+
   # Environment-specific network and workload sizing.
   vpc_cidr = "10.0.0.0/16"
 

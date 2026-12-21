@@ -77,6 +77,11 @@ locals {
   # prod/env.hcl.
   serves_root_domain = try(local.env_vars.serves_root_domain, false)
 
+  # Additional hostnames (in the apex <domain> zone) served by this env's
+  # CloudFront distribution and ALB, e.g. the chapter sites. Set in
+  # <env>/env.hcl.
+  extra_domains = try(local.env_vars.extra_domains, [])
+
   # Per-env public DNS name. Envs that serve the docs root (prod) use
   # docs.<domain> itself and have no separate <env>.docs.<domain> zone;
   # other envs use <env>.docs.<domain>.

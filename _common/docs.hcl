@@ -272,7 +272,7 @@ inputs = merge(
         image_tag          = local.image_tag
       })),
       templatefile("${get_repo_root()}/_common/docs/ingress.yaml.tpl", {
-        hosts = distinct([local.wiki_host, local.ctx.env_domain, "origin.${local.ctx.env_domain}"])
+        hosts = distinct(concat([local.wiki_host, local.ctx.env_domain, "origin.${local.ctx.env_domain}"], local.ctx.extra_domains))
       }),
     ]
   },

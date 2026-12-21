@@ -3,6 +3,8 @@
 # (<env>.docs.<domain>, *.<env>.docs.<domain>).
 #
 # Env-level knob (<env>/env.hcl):
+#   extra_domains       additional hostnames in the apex <domain> zone (added
+#                       as SANs and DNS-validated in that zone).
 #   serves_root_domain  also cover docs.<domain>. It must be DNS-validated
 #                       in the parent <domain> zone, not the delegated
 #                       <env>.docs.<domain> zone.
@@ -44,7 +46,13 @@ inputs = {
   # just that name (a wildcard would be redundant and would also need a
   # validation record in the parent zone, where the name is only delegated).
   # Other envs use <env>.docs.<domain> + wildcard in their own zone.
-  subject_alternative_names = local.ctx.serves_root_domain ? [] : ["*.${local.ctx.env_domain}"]
+  subject_alternative_names = concat(
+    local.ctx.serves_root_domain ? [] : ["*.${local.ctx.env_domain}"],
+    local.ctx.extra_domains,
+  )
+
+  # Extra domains live in the apex zone, not the env's docs zone.
+  zones = { for d in local.ctx.extra_domains : d => local.ctx.parent_zone_id }
 
   validation_method   = "DNS"
   wait_for_validation = true
