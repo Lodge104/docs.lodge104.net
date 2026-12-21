@@ -23,6 +23,7 @@ locals {
   #   elasticloadbalancing – Auto Mode ALB controller
   #   acm                – certificate discovery by the ALB controller
   #   autoscaling        – EKS / Cluster Autoscaler integration
+#   email-smtp         – SES SMTP (Wiki.js mail); SMTP ports are opened below
   #   eks-vpc-resource-controller is not required (Auto Mode manages ENIs)
   interface_services = [
     "ec2",
@@ -38,6 +39,7 @@ locals {
     "elasticloadbalancing",
     "acm",
     "autoscaling",
+    "email-smtp",
   ]
 }
 

@@ -21,6 +21,32 @@ resource "aws_security_group" "endpoints" {
     cidr_blocks = [var.vpc_cidr]
   }
 
+  # SES SMTP endpoint (email-smtp): STARTTLS, implicit TLS and the alternate
+  # ports SES accepts.
+  ingress {
+    description = "SES SMTP from VPC"
+    from_port   = 465
+    to_port     = 465
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  ingress {
+    description = "SES SMTP submission from VPC"
+    from_port   = 587
+    to_port     = 587
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
+  ingress {
+    description = "SES SMTP alternate port from VPC"
+    from_port   = 2587
+    to_port     = 2587
+    protocol    = "tcp"
+    cidr_blocks = [var.vpc_cidr]
+  }
+
   egress {
     description = "All outbound"
     from_port   = 0
