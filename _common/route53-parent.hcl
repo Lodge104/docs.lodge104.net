@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# route53-parent – NS + DS delegation of wp.<domain> (global/route53-wp) from
+# route53-parent – NS + DS delegation of docs.<domain> (global/route53-docs) from
 # the apex <domain> public zone.
 #
 # Full Terragrunt fragment included by global/route53-parent/terragrunt.hcl.
@@ -14,8 +14,8 @@ terraform {
   source = "tfr:///terraform-aws-modules/route53/aws?version=6.5.0"
 }
 
-dependency "wp_zone" {
-  config_path = "../route53-wp"
+dependency "docs_zone" {
+  config_path = "../route53-docs"
 
   mock_outputs = {
     name_servers = [
@@ -26,7 +26,7 @@ dependency "wp_zone" {
     ]
     dnssec_signing_key_ds_record = "12345 13 2 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
   }
-  # Mocks also run during `apply` (route53-wp is created in the same
+  # Mocks also run during `apply` (route53-docs is created in the same
   # `run --all apply` as this stack on a fresh account).
   mock_outputs_allowed_terraform_commands = ["init", "validate", "plan", "apply", "destroy"]
 }
@@ -36,17 +36,17 @@ inputs = merge(
   {
     name = local.ctx.domain
     records = {
-      wp_delegation = {
-        name    = "wp"
+      docs_delegation = {
+        name    = "docs"
         type    = "NS"
         ttl     = 300
-        records = dependency.wp_zone.outputs.name_servers
+        records = dependency.docs_zone.outputs.name_servers
       }
-      wp_ds = {
-        name    = "wp"
+      docs_ds = {
+        name    = "docs"
         type    = "DS"
         ttl     = 300
-        records = compact([try(dependency.wp_zone.outputs.dnssec_signing_key_ds_record, null)])
+        records = compact([try(dependency.docs_zone.outputs.dnssec_signing_key_ds_record, null)])
       }
     }
   }

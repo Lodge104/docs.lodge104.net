@@ -1,0 +1,17 @@
+name: eks-auto-mode
+nodeRoleName: ""
+clusterSecurityGroupId: ""
+clusterTagKey: ""
+clusterTagValue: "shared"
+architecture: arm64
+capacityTypes:
+  - on-demand
+instanceCategories:
+  - c
+  - m
+  - r
+  - t
+minInstanceGeneration: 4
+cpuLimit: 32
+memoryLimitGib: 128
+ephemeralStorageSize: 80Gi

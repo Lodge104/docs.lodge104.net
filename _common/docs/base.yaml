@@ -1,0 +1,61 @@
+# Shared Wiki.js chart values for every environment.
+#
+# The bundled PostgreSQL sub-chart is disabled: Wiki.js connects to Aurora
+# PostgreSQL (see _common/rds.hcl) via externalDatabase in
+# env-values.yaml.tpl, with the password mounted from the RDS-managed secret
+# (Secrets Store CSI driver).
+postgresql:
+  enabled: false
+
+# Chart defaults are already secure (non-root uid 1000, read-only root
+# filesystem, all capabilities dropped). Keep the service account token off
+# the pod -- the wiki never talks to the Kubernetes API.
+serviceAccount:
+  automount: false
+
+# Replicas coordinate through the database, so rolling updates are safe.
+# Surge-free updates avoid scheduling deadlocks on Auto Mode (PDB still keeps
+# one replica serving).
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+
+service:
+  type: ClusterIP
+
+# ALB -> pod HTTP. The chart's /_ready returns 503 as soon as a replica starts
+# shutting down, while in-flight requests are still being served.
+readinessProbe:
+  httpGet:
+    path: /_ready
+    port: http
+    scheme: HTTP
+livenessProbe:
+  httpGet:
+    path: /_live
+    port: http
+    scheme: HTTP
+startupProbe:
+  httpGet:
+    path: /_live
+    port: http
+    scheme: HTTP
+
+podDisruptionBudget:
+  enabled: true
+
+# Mount the RDS Secrets Store CSI provider so the driver writes the RDS
+# password to /mnt/secrets-store/rds/password (read via DB_PASS_FILE).
+volumes:
+  - name: rds-secrets-store
+    csi:
+      driver: secrets-store.csi.k8s.io
+      readOnly: true
+      volumeAttributes:
+        secretProviderClass: wiki-rds
+
+volumeMounts:
+  - name: rds-secrets-store
+    mountPath: /mnt/secrets-store/rds
+    readOnly: true

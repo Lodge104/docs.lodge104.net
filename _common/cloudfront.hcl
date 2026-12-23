@@ -1,11 +1,9 @@
 # -----------------------------------------------------------------------------
-# cloudfront – WordPress CloudFront distribution in front of the ALB origin
-# (origin.<env>.wp.<domain>), with WAF, static-asset cache policy and branded
-# 502/503/403 error pages.
+# cloudfront – Wiki.js CloudFront distribution in front of the ALB origin
+# (origin.<env>.docs.<domain>), with WAF and branded 502/503/403 error pages.
 #
 # Env-level knobs (<env>/env.hcl):
-#   serves_root_domain              also alias <domain>, www.<domain>,
-#                                   store.<domain>
+#   serves_root_domain              also alias docs.<domain>
 #   cloudfront_origin_read_timeout  ALB origin read timeout in seconds
 #                                   (default: 60)
 #   cloudfront_access_logs          standard access logs to the env's
@@ -15,35 +13,24 @@
 # Full Terragrunt fragment included by <env>/<region>/cloudfront/
 # terragrunt.hcl. Env shims only carry real overrides in `inputs`.
 #
-# Caching strategy tuned for WordPress/WooCommerce (bitnami/wordpress served
-# behind the ALB origin, no server-side full-page cache plugin installed):
-#   - Default behavior handles front-end HTML/REST/comment-post traffic. It
-#     must allow write methods (WordPress uses POST for comments,
-#     admin-ajax fallbacks and the REST API) and must NOT share cached pages
-#     between anonymous and logged-in/commenting visitors, so it forwards
-#     the auth/state cookies WordPress/WooCommerce relies on (wildcards
-#     match per-install hashed cookie names) and forwards query strings
-#     (preview, search, pagination links all depend on them). default_ttl is
-#     set to a short micro-cache window for anonymous navigation latency
-#     improvements while still allowing origin cache headers to take
-#     precedence.
-#   - wp-admin/wp-login/xmlrpc are always dynamic and session-specific, so
-#     they're fully excluded from caching and forward everything to origin.
-#   - Static assets (uploads, core/theme/plugin files) are safe to cache
-#     aggressively since they're content-addressed by path/filename.
+# Caching strategy tuned for Wiki.js:
+#   - Static build assets (/ _assets, /_blocks, /_icons, favicon, robots) are
+#     content-hashed or otherwise safe to cache hard; they're served without
+#     a session cookie by the app.
+#   - Everything else is dynamic (pages, GraphQL/API, login, admin). It is
+#     never shared between visitors: the session cookie (wikiSession) is
+#     forwarded and all cookies are part of the cache key, so responses are
+#     per-visitor. Writes (POST/PUT/...) are forwarded and never cached.
+# -----------------------------------------------------------------------------
 locals {
   ctx = read_terragrunt_config("${get_repo_root()}/_common/_env.hcl").locals
 
   origin_read_timeout = try(local.ctx.env_vars.cloudfront_origin_read_timeout, 60)
   access_logs         = try(local.ctx.env_vars.cloudfront_access_logs, false)
 
-  # Multisite "store" site shares this distribution/origin. The legacy
-  # cdn.<domain> alias remains on the separate media distribution
-  # (_common/cdn.hcl).
-  aliases = concat(
-    [local.ctx.env_domain, "store.${local.ctx.env_domain}"],
-    local.ctx.serves_root_domain ? [local.ctx.domain, "www.${local.ctx.domain}", "store.${local.ctx.domain}"] : [],
-  )
+  # Prod serves docs.<domain> directly; other envs use
+  # <env>.docs.<domain>. There is no separate prod.<env-domain> alias.
+  aliases = concat([local.ctx.env_domain], local.ctx.extra_domains)
 
   # Shared https-only custom origin settings (ALB + error-page origins).
   https_origin = {
@@ -59,76 +46,10 @@ locals {
   http_version        = "http2and3"
   wait_for_deployment = false
 
-  # Default cache behavior – front-end pages, comments, REST API.
+  # Default behavior – pages, GraphQL/API, login and admin. Never shared
+  # between visitors: all cookies are forwarded (wikiSession is the
+  # session), and write methods are never cached.
   default_cache_behavior = {
-    viewer_protocol_policy = "redirect-to-https"
-    compress               = true
-    allowed_methods        = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
-    cached_methods         = ["GET", "HEAD"]
-
-    # min_ttl overrides the origin's `Cache-Control: no-store, no-cache`
-    # (sent on every WordPress HTML response), which otherwise made every
-    # anonymous page view a ~2s origin render. Logged-in / commenting /
-    # cart visitors carry whitelisted cookies below, which are part of the
-    # cache key, so they never share entries with anonymous visitors.
-    # Write methods are never cached. Session-specific paths are handled by
-    # wordpress_no_cache_behavior (max_ttl = 0).
-    min_ttl     = 60
-    default_ttl = 60
-    max_ttl     = 86400
-
-    use_forwarded_values = true
-    query_string         = true
-    # Forwarding Host lets WordPress Multisite (subdomain install) resolve
-    # which network site to serve. Without this, CloudFront overrides the
-    # Host header sent to the ALB origin with the origin's own domain name
-    # for every request, so every site would resolve to the primary blog.
-    # This also folds Host into the cache key (legacy forwarded_values
-    # behavior), which is the desired trade-off here: it keeps each
-    # site's cached responses separate instead of collapsing them
-    # together across aliases.
-    #
-    # User-Agent is forwarded too: CloudFront's legacy forwarded_values
-    # model replaces any header not in this whitelist with a fixed
-    # placeholder value sent to the origin -- for User-Agent that
-    # placeholder is the literal string "Amazon CloudFront". Defender
-    # Security's bot/lockout logging (and anything else UA-dependent)
-    # was logging every single visitor as that one fake user agent
-    # instead of their real browser/bot UA. Folding User-Agent into the
-    # cache key further fragments the already-short 30s micro-cache, but
-    # that's an acceptable trade-off for correct bot detection.
-    #
-    # CloudFront-Is-Mobile-Viewer / CloudFront-Is-Tablet-Viewer are what the
-    # C3 CloudFront Cache Controller plugin reads (HTTP_CLOUDFRONT_IS_*_VIEWER)
-    # to make wp_is_mobile() follow CloudFront's own device detection.
-    # CloudFront only adds them when they are whitelisted here. User-Agent is
-    # already in the cache key, so these add no extra cache fragmentation.
-    headers         = ["Host", "User-Agent", "CloudFront-Is-Mobile-Viewer", "CloudFront-Is-Tablet-Viewer"]
-    cookies_forward = "whitelist"
-    # Load-balancer affinity cookies are deliberately NOT whitelisted:
-    # every viewer gets a different affinity cookie value, and forwarded
-    # cookies are part of the legacy cache key, so including them gave each
-    # visitor a private cache entry (~10% HTML hit ratio measured in prod
-    # CloudFront logs). Stickiness is only needed for the session-specific
-    # behaviors (wp-admin, wp-login, wp-json, cart/checkout/my-account),
-    # which forward all cookies via wordpress_no_cache_behavior.
-    cookies_whitelisted_names = [
-      "comment_author_*",
-      "wp-postpass_*",
-      "wordpress_logged_in_*",
-      "wordpress_sec_*",
-      "wordpress_no_cache",
-      "wp-settings-*",
-      "wp_woocommerce_session_*",
-      "woocommerce_cart_hash",
-      "woocommerce_items_in_cart",
-      "woocommerce_recently_viewed",
-    ]
-  }
-
-  # No-cache passthrough for always-dynamic, session-specific WordPress and
-  # WooCommerce endpoints – never share these responses between visitors.
-  wordpress_no_cache_behavior = {
     viewer_protocol_policy = "redirect-to-https"
     compress               = true
     allowed_methods        = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
@@ -140,23 +61,18 @@ locals {
 
     use_forwarded_values = true
     query_string         = true
-    # See default_cache_behavior above -- wp-admin/wp-login/xmlrpc are
-    # also per-site and need the real Host header to reach the right blog,
-    # and User-Agent needs to be forwarded so Defender Security's login
-    # lockout/bot logging on wp-login.php sees the real visitor UA instead
-    # of CloudFront's "Amazon CloudFront" placeholder. No caching happens
-    # on this behavior (max_ttl = 0), so there's no cache-key fragmentation
-    # cost to worry about here.
-    #
-    # Authorization is forwarded so cookie-less clients (WooCommerce mobile
-    # app, other REST consumers using Application Passwords) can send HTTP
-    # Basic auth to /wp-json/*; legacy forwarded_values drops it otherwise.
+    # Host is required for the ALB ingress host rule. User-Agent and
+    # Authorization are passed through for correct audit logs and API-key
+    # clients. No caching happens on this behavior (max_ttl = 0), so there's
+    # no cache-key fragmentation cost.
     headers         = ["Host", "User-Agent", "Authorization"]
     cookies_forward = "all"
   }
 
-  # Long-TTL caching for static, content-addressed WordPress assets.
-  wordpress_static_asset_behavior = {
+  # Public, session-less assets the app serves with long-lived caching
+  # headers (/_assets has maxAge 7d; /_blocks, /_icons and /_site are
+  # content-derived). Query strings are irrelevant here.
+  static_asset_behavior = {
     viewer_protocol_policy = "redirect-to-https"
     compress               = true
     allowed_methods        = ["GET", "HEAD", "OPTIONS"]
@@ -168,12 +84,18 @@ locals {
 
     use_forwarded_values = true
     query_string         = false
-    # Without forwarding Host, CloudFront sends the origin's own domain name
-    # (origin.<env>.wp.<domain>) to the ALB instead of the real site host,
-    # which doesn't match the ingress's host-based routing rule and errors.
-    headers         = ["Host"]
-    cookies_forward = "none"
+    headers              = ["Host"]
+    cookies_forward      = "none"
   }
+
+  # /_site/* serves admin-uploaded images (logo, favicon, login background).
+  # The admin UI cache-busts them with a ?<timestamp> query string after an
+  # upload, so the query string must be part of the cache key -- otherwise
+  # visitors (and the admin) keep getting the previously cached image for up
+  # to default_ttl.
+  site_asset_behavior = merge(local.static_asset_behavior, {
+    query_string = true
+  })
 
   error_page_behavior = {
     viewer_protocol_policy = "https-only"
@@ -221,9 +143,8 @@ locals {
     }
   ]
 
-  # Ordered cache behaviors implementing the strategy above. The ALB remains
-  # the origin for the environment CloudFront distribution; uploads have a
-  # separate CDN distribution and hostname.
+  # Ordered cache behaviors implementing the strategy above. The ALB is the
+  # origin for everything.
   ordered_cache_behavior = concat(
     [
       merge(local.error_page_behavior, {
@@ -240,27 +161,19 @@ locals {
       })
     ],
     [
-      for path_pattern in [
-        "/wp-admin/*",
-        "/wp-login.php",
-        "/xmlrpc.php",
-        "/wp-json/*",
-        "/wc-api/*",
-        "/cart*",
-        "/checkout*",
-        "/my-account*",
-        ] : merge(local.wordpress_no_cache_behavior, {
-          path_pattern     = path_pattern
-          target_origin_id = "alb"
+      merge(local.site_asset_behavior, {
+        path_pattern     = "/_site/*"
+        target_origin_id = "alb"
       })
     ],
     [
       for path_pattern in [
-        "/wp-content/uploads/*",
-        "/wp-content/themes/*",
-        "/wp-content/plugins/*",
-        "/wp-includes/*",
-        ] : merge(local.wordpress_static_asset_behavior, {
+        "/_assets/*",
+        "/_blocks/*",
+        "/_icons/*",
+        "/favicon.ico",
+        "/robots.txt",
+        ] : merge(local.static_asset_behavior, {
           path_pattern     = path_pattern
           target_origin_id = "alb"
       })
@@ -287,16 +200,6 @@ dependency "acm" {
 
   mock_outputs = {
     acm_certificate_arn = "arn:aws:acm:${local.ctx.region}:123456789012:certificate/00000000-0000-0000-0000-000000000000"
-  }
-  mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
-  mock_outputs_merge_strategy_with_state  = "shallow"
-}
-
-dependency "static_assets_cache_policy" {
-  config_path = "../cloudfront-cache-policy"
-
-  mock_outputs = {
-    id = "mock-response-headers-policy-id"
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
@@ -353,7 +256,7 @@ inputs = merge(
 
     origin = {
       alb = {
-        # A DNS alias to the ALB, covered by the *.<env>.wp.<domain> ACM
+        # A DNS alias to the ALB, covered by the *.<env>.docs.<domain> ACM
         # wildcard cert (see _common/route53.hcl) – CloudFront's HTTPS
         # handshake to a custom origin validates the cert against the origin
         # domain name, which the ALB's own auto-generated hostname is never
@@ -385,11 +288,12 @@ inputs = merge(
       response_headers_policy_id = dependency.security_headers.outputs.id
     })
 
-    # Static-asset behaviors (max_ttl a year, see
-    # wordpress_static_asset_behavior above) use the cache policy, which forces
-    # long-lived Cache-Control and also carries the security headers. Every
-    # other behavior (no-cache dynamic endpoints, error pages) gets the
-    # security-headers-only policy.
+    # Every behavior uses the security-headers policy. Cache-Control is
+    # left to the origin: Wiki.js serves content-hashed bundles with a
+    # 7-day max-age, but its fixed-name renderer.js must revalidate on every
+    # request (it imports the hashed chunk of the current build) -- forcing
+    # a long-lived Cache-Control here would pin clients to a stale renderer
+    # after an upgrade.
     ordered_cache_behavior = concat(
       [merge(local.error_page_behavior, {
         path_pattern               = "/.well-known/*"
@@ -399,13 +303,7 @@ inputs = merge(
       [
         for behavior in local.ordered_cache_behavior : merge(
           behavior,
-          {
-            response_headers_policy_id = (
-              lookup(behavior, "max_ttl", 0) >= 86400
-              ? dependency.static_assets_cache_policy.outputs.id
-              : dependency.security_headers.outputs.id
-            )
-          }
+          { response_headers_policy_id = dependency.security_headers.outputs.id }
         )
       ]
     )

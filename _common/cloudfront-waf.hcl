@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# cloudfront-waf – WAFv2 web ACL (CLOUDFRONT scope) attached to the WordPress
+# cloudfront-waf – WAFv2 web ACL (CLOUDFRONT scope) attached to the Wiki.js
 # distribution.
 #
 # Full Terragrunt fragment included by <env>/<region>/cloudfront-waf/
