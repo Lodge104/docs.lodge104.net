@@ -9,4 +9,4 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: Lodge104/lodge104.net/.github/workflows/copilot-describe.yml
+    uses: Lodge104/lodge104.net/.github/workflows/copilot-describe.yml@v1
