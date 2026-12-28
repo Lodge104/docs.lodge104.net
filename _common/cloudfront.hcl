@@ -295,8 +295,12 @@ inputs = merge(
     # a long-lived Cache-Control here would pin clients to a stale renderer
     # after an upgrade.
     ordered_cache_behavior = concat(
-      [merge(local.error_page_behavior, {
+      # OAuth discovery for the MCP server (/_mcp). Served dynamically by
+      # Wiki.js, so it needs Host (ALB ingress host rule), no caching and
+      # no redirect-to-https surprises -- unlike the static error pages.
+      [merge(local.default_cache_behavior, {
         path_pattern               = "/.well-known/*"
+        allowed_methods            = ["GET", "HEAD", "OPTIONS"]
         target_origin_id           = "alb"
         response_headers_policy_id = dependency.security_headers.outputs.id
       })],

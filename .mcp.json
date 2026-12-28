@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"lodge104-docs": {
+			"url": "https://docs.lodge104.net/_mcp",
+			"type": "http"
+		}
+	}
+}
