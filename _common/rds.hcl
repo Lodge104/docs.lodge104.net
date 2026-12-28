@@ -59,6 +59,17 @@ terraform {
       "-var=skip_final_snapshot=${!local.final_snapshot}",
     ]
   }
+
+  # RDS-managed master secrets rotate every 7 days by default, and the
+  # module's manage_master_user_password_rotation = false only skips creating
+  # an extra rotation resource; it does not disable the built-in rotation.
+  # Wiki.js reads the password once at startup, so rotation breaks running
+  # pods. Cancel it after every apply (idempotent).
+  after_hook "disable_master_secret_rotation" {
+    commands     = ["apply"]
+    execute      = ["bash", "-c", "aws rds describe-db-clusters --db-cluster-identifier ${local.ctx.name} --query 'DBClusters[0].MasterUserSecret.SecretArn' --output text | xargs -r -I{} aws secretsmanager cancel-rotate-secret --secret-id {} --region ${local.ctx.region} >/dev/null"]
+    run_on_error = false
+  }
 }
 
 dependency "vpc" {
@@ -93,8 +104,9 @@ inputs = merge(
     port           = 5432
     database_name  = local.shared.database_name
 
-    # Credentials remain managed by AWS Secrets Manager, but rotation is
-    # disabled so consumers that sync this secret into Kubernetes do not drift.
+    # Credentials remain managed by AWS Secrets Manager. Automatic rotation is
+    # turned off by the after_hook in the terraform block above (this flag
+    # alone does not stop the built-in RDS-managed rotation).
     master_username                      = local.shared.master_username
     manage_master_user_password          = true
     manage_master_user_password_rotation = false
