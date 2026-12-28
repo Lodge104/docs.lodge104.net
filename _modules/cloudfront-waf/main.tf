@@ -144,6 +144,16 @@ resource "aws_wafv2_web_acl" "this" {
             count {}
           }
         }
+
+        # MCP OAuth dynamic client registration (/_oauth/register) carries
+        # loopback redirect URIs (http://127.0.0.1:<port>/...) for native
+        # clients such as VS Code, which this rule treats as SSRF.
+        rule_action_override {
+          name = "EC2MetaDataSSRF_BODY"
+          action_to_use {
+            count {}
+          }
+        }
       }
     }
 
