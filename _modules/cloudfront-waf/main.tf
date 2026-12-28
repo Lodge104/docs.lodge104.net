@@ -145,16 +145,16 @@ resource "aws_wafv2_web_acl" "this" {
           }
         }
 
-        # MCP OAuth dynamic client registration carries loopback redirect
-        # URIs (http://127.0.0.1:<port>/...) for native clients such as
-        # VS Code, which the SSRF/RFI body rules block. Only that one
-        # endpoint is exempt; everything else stays fully inspected.
+        # MCP OAuth endpoints (register/authorize/token) carry loopback
+        # redirect URIs (http://127.0.0.1:<port>/...) for native clients such
+        # as VS Code, which the SSRF/RFI rules block. Only /_oauth/* is
+        # exempt; everything else stays fully inspected.
         scope_down_statement {
           not_statement {
             statement {
               byte_match_statement {
-                search_string         = "/_oauth/register"
-                positional_constraint = "EXACTLY"
+                search_string         = "/_oauth/"
+                positional_constraint = "STARTS_WITH"
                 field_to_match {
                   uri_path {}
                 }
