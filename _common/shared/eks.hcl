@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# EKS values shared with OTHER stacks (e.g. global/bastion's kubectl version).
+# EKS values shared with OTHER stacks.
 #
 # Lives outside _common/eks.hcl because that file is a full Terragrunt fragment
 # with dependency blocks, which read_terragrunt_config() cannot evaluate from

@@ -1,6 +1,7 @@
 # -----------------------------------------------------------------------------
-# route53-env-delegation – NS + DS delegation records in wp.<domain> for each
-# env zone (<env>.wp.<domain>, managed by global/route53-<env>).
+# route53-env-delegation – NS + DS delegation records in docs.<domain> for
+# the dev/test env zones. Prod has no separate zone: it serves docs.<domain>
+# directly and its records live in global/route53-docs.
 #
 # Dependencies can't be generated in a loop, so there's one static
 # dependency block per env; the records map is built with a `for` expression
@@ -23,19 +24,12 @@ terraform {
   source = "tfr:///terraform-aws-modules/route53/aws?version=6.5.0"
 }
 
-dependency "prod_zone" {
-  config_path = "${get_repo_root()}/global/route53-prod"
-
-  mock_outputs = {
-    name_servers = [
-      "ns-111.awsdns-01.net",
-      "ns-222.awsdns-02.org",
-      "ns-333.awsdns-03.co.uk",
-      "ns-444.awsdns-04.com",
-    ]
-    dnssec_signing_key_ds_record = "12345 13 2 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
-  }
-  mock_outputs_allowed_terraform_commands = local.mock_cmds
+# Ordering only: the docs.<domain> zone must exist before its delegation
+# records are written. Without this, a fresh `run --all` could race the
+# global/route53-docs zone creation.
+dependency "docs_zone" {
+  config_path  = "${get_repo_root()}/global/route53-docs"
+  skip_outputs = true
 }
 
 dependency "dev_zone" {
@@ -71,10 +65,9 @@ dependency "test_zone" {
 inputs = merge(
   local.shared,
   {
-    name = "wp.${local.ctx.domain}"
+    name = "docs.${local.ctx.domain}"
     records = merge([
       for env, zone in {
-        prod = dependency.prod_zone.outputs
         dev  = dependency.dev_zone.outputs
         test = dependency.test_zone.outputs
         } : {

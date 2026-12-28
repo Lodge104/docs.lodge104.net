@@ -1,0 +1,12 @@
+namespace: default
+releaseName: wiki
+
+useSecretsStore: false
+rdsSecretName: ""
+rdsSecretKey: password
+rdsSecretArn: ""
+
+createIngressClass: false
+ingressClassName: alb
+acmCertificateArn: ""
+cloudfrontPrefixListId: ""

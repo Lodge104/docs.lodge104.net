@@ -13,9 +13,9 @@ output "release_status" {
   value       = helm_release.this.status
 }
 
-output "wordpress_admin_secret_arn" {
-  description = "ARN of the AWS Secrets Manager secret holding the initial WordPress admin credentials (username and password), when `create_wordpress_admin_credentials` is true. Null otherwise."
-  value       = try(aws_secretsmanager_secret.wordpress_admin[0].arn, null)
+output "wiki_admin_secret_arn" {
+  description = "ARN of the AWS Secrets Manager secret holding the initial Wiki.js admin credentials (email and password), when `create_wiki_admin_credentials` is true. Null otherwise."
+  value       = try(aws_secretsmanager_secret.wiki_admin[0].arn, null)
 }
 
 output "ingress_hostname" {

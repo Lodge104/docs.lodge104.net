@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# rds – Aurora MySQL Serverless v2 cluster.
+# rds – Aurora PostgreSQL Serverless v2 cluster.
 #
 # Env-level knobs (<env>/env.hcl):
 #   rds_instances                 map of cluster instances
@@ -10,7 +10,7 @@
 #   rds_backup_retention_period   default: 30 in prod, 7 otherwise
 #
 # database_name / master_username live in _common/shared/rds.hcl so other
-# stacks (wordpress) can read them.
+# stacks (docs) can read them.
 #
 # Full Terragrunt fragment included by <env>/<region>/rds/terragrunt.hcl. Env
 # shims only carry real overrides in `inputs`.
@@ -59,6 +59,17 @@ terraform {
       "-var=skip_final_snapshot=${!local.final_snapshot}",
     ]
   }
+
+  # RDS-managed master secrets rotate every 7 days by default, and the
+  # module's manage_master_user_password_rotation = false only skips creating
+  # an extra rotation resource; it does not disable the built-in rotation.
+  # Wiki.js reads the password once at startup, so rotation breaks running
+  # pods. Cancel it after every apply (idempotent).
+  after_hook "disable_master_secret_rotation" {
+    commands     = ["apply"]
+    execute      = ["bash", "-c", "aws rds describe-db-clusters --db-cluster-identifier ${local.ctx.name} --query 'DBClusters[0].MasterUserSecret.SecretArn' --output text | xargs -r -I{} aws secretsmanager cancel-rotate-secret --secret-id {} --region ${local.ctx.region} >/dev/null"]
+    run_on_error = false
+  }
 }
 
 dependency "vpc" {
@@ -66,6 +77,7 @@ dependency "vpc" {
 
   mock_outputs = {
     vpc_id          = "vpc-00000000000000000"
+    vpc_cidr_block  = "10.0.0.0/16"
     private_subnets = ["subnet-00000000000000001", "subnet-00000000000000002", "subnet-00000000000000003"]
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
@@ -76,7 +88,7 @@ dependency "eks" {
   config_path = "../eks"
 
   mock_outputs = {
-    node_security_group_id = "sg-00000000000000001"
+    cluster_primary_security_group_id = "sg-00000000000000001"
   }
   mock_outputs_allowed_terraform_commands = local.ctx.mock_outputs_allowed_terraform_commands
   mock_outputs_merge_strategy_with_state  = "shallow"
@@ -86,14 +98,15 @@ inputs = merge(
   {
     name = local.ctx.name
 
-    engine         = "aurora-mysql"
-    engine_version = "8.0.mysql_aurora.3.10.3"
+    engine         = "aurora-postgresql"
+    engine_version = "17.9"
     engine_mode    = "provisioned" # Serverless v2 uses provisioned mode with db.serverless instances
-    port           = 3306
+    port           = 5432
     database_name  = local.shared.database_name
 
-    # Credentials remain managed by AWS Secrets Manager, but rotation is
-    # disabled so consumers that sync this secret into Kubernetes do not drift.
+    # Credentials remain managed by AWS Secrets Manager. Automatic rotation is
+    # turned off by the after_hook in the terraform block above (this flag
+    # alone does not stop the built-in RDS-managed rotation).
     master_username                      = local.shared.master_username
     manage_master_user_password          = true
     manage_master_user_password_rotation = false
@@ -101,7 +114,7 @@ inputs = merge(
     preferred_backup_window      = "03:00-06:00"
     preferred_maintenance_window = "mon:00:00-mon:03:00"
 
-    enabled_cloudwatch_logs_exports = ["general", "error", "slowquery"]
+    enabled_cloudwatch_logs_exports = ["postgresql"]
 
     # Enhanced monitoring disabled -- its per-instance CloudWatch cost wasn't
     # justified by active use. Performance Insights (free tier: 7-day
@@ -132,8 +145,11 @@ inputs = merge(
 
     security_group_rules = {
       eks_ingress = {
-        description              = "MySQL from EKS nodes"
-        source_security_group_id = dependency.eks.outputs.node_security_group_id
+        description = "PostgreSQL from EKS Auto Mode nodes"
+        # Auto Mode nodes use the EKS-managed cluster security group
+        # (eks-cluster-sg-*), which is also the security group selected by
+        # the custom NodeClass in _modules/auto-mode.
+        source_security_group_id = dependency.eks.outputs.cluster_primary_security_group_id
       }
     }
 

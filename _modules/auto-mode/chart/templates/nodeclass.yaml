@@ -1,0 +1,18 @@
+apiVersion: eks.amazonaws.com/v1
+kind: NodeClass
+metadata:
+  name: {{ .Values.name }}
+spec:
+  role: {{ .Values.nodeRoleName }}
+  subnetSelectorTerms:
+    - tags:
+        kubernetes.io/role/internal-elb: "1"
+        {{ .Values.clusterTagKey }}: {{ .Values.clusterTagValue | quote }}
+  securityGroupSelectorTerms:
+    - id: {{ .Values.clusterSecurityGroupId }}
+  advancedNetworking:
+    # Nodes live in private subnets and reach AWS services through VPC
+    # endpoints; they must not get public IPs.
+    associatePublicIPAddress: false
+  ephemeralStorage:
+    size: {{ .Values.ephemeralStorageSize | quote }}

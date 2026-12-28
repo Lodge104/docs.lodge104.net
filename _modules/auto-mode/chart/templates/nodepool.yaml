@@ -1,0 +1,31 @@
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: {{ .Values.name }}
+spec:
+  template:
+    spec:
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: {{ .Values.name }}
+      requirements:
+        - key: kubernetes.io/arch
+          operator: In
+          values: [{{ .Values.architecture | quote }}]
+        - key: karpenter.sh/capacity-type
+          operator: In
+          values: {{ toJson .Values.capacityTypes }}
+        - key: eks.amazonaws.com/instance-category
+          operator: In
+          values: {{ toJson .Values.instanceCategories }}
+        - key: eks.amazonaws.com/instance-generation
+          operator: Gt
+          values: [{{ .Values.minInstanceGeneration | quote }}]
+      expireAfter: 336h
+  disruption:
+    consolidationPolicy: WhenEmptyOrUnderutilized
+    consolidateAfter: 5m
+  limits:
+    cpu: {{ .Values.cpuLimit | quote }}
+    memory: {{ printf "%dGi" (int .Values.memoryLimitGib) | quote }}

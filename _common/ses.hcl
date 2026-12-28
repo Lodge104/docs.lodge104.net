@@ -1,5 +1,7 @@
 # -----------------------------------------------------------------------------
-# ses – IAM SMTP credentials for sending through SES.
+# ses – IAM SMTP credentials for sending through SES. Credentials are
+# stored in Secrets Manager; configure Wiki.js mail (Admin → Mail) with them
+# when outbound email is needed.
 #
 # The SES domain identity (and its DKIM/SPF/DMARC DNS records) for the
 # project's domain is assumed to already exist and be verified in this
@@ -19,7 +21,7 @@ terraform {
 }
 
 inputs = {
-  name                   = "ses-smtp-${local.ctx.env}"
+  name                   = "${local.ctx.name}-ses-smtp"
   domain                 = local.ctx.domain
   region                 = local.ctx.region
   secret_name            = "${local.ctx.name}-ses-credentials"

@@ -13,9 +13,7 @@ variable "security_headers" {
   description = <<-EOT
     Browser security headers added to every response using this policy (null = none).
       - hsts_*        Strict-Transport-Security (max-age; includeSubDomains; preload)
-      - frame_option  X-Frame-Options: SAMEORIGIN or DENY. Keep SAMEORIGIN for
-                      WordPress: the Divi Visual Builder renders the site in a
-                      same-origin iframe, which DENY would break.
+      - frame_option  X-Frame-Options: SAMEORIGIN or DENY.
       - xss_filter    true => "X-XSS-Protection: 1; mode=block", false => "0".
       - referrer_policy  Referrer-Policy value (CloudFront-supported token).
     X-Content-Type-Options is always "nosniff".

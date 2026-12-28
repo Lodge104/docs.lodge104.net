@@ -1,0 +1,20 @@
+annotations:
+  licenses: AGPL-3.0-only
+apiVersion: v2
+appVersion: 3.10.2
+description: Wiki.js 3.x, the next-generation open source wiki
+home: https://js.wiki
+icon: https://cdn.js.wiki/images/wikijs-butterfly.svg
+keywords:
+- wiki
+- documentation
+- knowledge base
+kubeVersion: '>=1.30.0-0'
+maintainers:
+- name: Nicolas Giard
+  url: https://github.com/NGPixel
+name: wiki
+sources:
+- https://github.com/requarks/wiki
+type: application
+version: 3.10.2

@@ -4,7 +4,7 @@ variable "name" {
 }
 
 variable "login_rate_limit" {
-  description = "Maximum login-style POST requests (wp-login.php, xmlrpc.php, /my-account) allowed per client IP within login_rate_window_seconds before that IP is blocked. Kept fairly high so many users behind one shared IP (e.g. a camp or event Wi-Fi) are not locked out."
+  description = "Maximum login-style POST requests (/login, /_api) allowed per client IP within login_rate_window_seconds before that IP is blocked. Kept fairly high so many users behind one shared IP (e.g. a camp or event Wi-Fi) are not locked out."
   type        = number
   default     = 30
 
