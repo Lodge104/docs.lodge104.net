@@ -71,7 +71,8 @@ locals {
 
   # Public, session-less assets the app serves with long-lived caching
   # headers (/_assets has maxAge 7d; /_blocks, /_icons and /_site are
-  # content-derived). Query strings are irrelevant here.
+  # content-derived). Query strings are dropped here; paths that need them
+  # use query_asset_behavior.
   static_asset_behavior = {
     viewer_protocol_policy = "redirect-to-https"
     compress               = true
@@ -88,12 +89,11 @@ locals {
     cookies_forward      = "none"
   }
 
-  # /_site/* serves admin-uploaded images (logo, favicon, login background).
-  # The admin UI cache-busts them with a ?<timestamp> query string after an
-  # upload, so the query string must be part of the cache key -- otherwise
-  # visitors (and the admin) keep getting the previously cached image for up
-  # to default_ttl.
-  site_asset_behavior = merge(local.static_asset_behavior, {
+  # Static assets whose query string must reach the origin and be part of the
+  # cache key:
+  #   /_site/*  admin-uploaded images, cache-busted with ?<timestamp>.
+  #   /_icons/* icon data, selected with ?icons=<names> (400 without it).
+  query_asset_behavior = merge(local.static_asset_behavior, {
     query_string = true
   })
 
@@ -161,16 +161,18 @@ locals {
       })
     ],
     [
-      merge(local.site_asset_behavior, {
-        path_pattern     = "/_site/*"
-        target_origin_id = "alb"
+      for path_pattern in [
+        "/_site/*",
+        "/_icons/*",
+        ] : merge(local.query_asset_behavior, {
+          path_pattern     = path_pattern
+          target_origin_id = "alb"
       })
     ],
     [
       for path_pattern in [
         "/_assets/*",
         "/_blocks/*",
-        "/_icons/*",
         "/favicon.ico",
         "/robots.txt",
         ] : merge(local.static_asset_behavior, {
